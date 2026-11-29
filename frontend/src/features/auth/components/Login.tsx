@@ -30,13 +30,20 @@ function Login({ currentTab }: LoginProps) {
     },
   });
   const onSubmit = (data: UserFormLoginValues) => {
-    login(data, {
-      onError: (error) => {
-        if (error.details) {
-          handleServerFormErrors(error, form.setError);
-        }
+    login(
+      {
+        email: data.email,
+        password: data.password,
+        isKeepLogin: data.acceptTerms ?? false,
       },
-    });
+      {
+        onError: (error) => {
+          if (error.details) {
+            handleServerFormErrors(error, form.setError);
+          }
+        },
+      }
+    );
   };
 
   if (currentTab !== 'login') return null;
