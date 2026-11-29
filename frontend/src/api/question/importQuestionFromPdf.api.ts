@@ -1,6 +1,9 @@
 import axiosClient from '../config/axiosClient';
 import type { ApiResponse } from '@/schemas/response/apiResponse';
-import type { ExtractionResult } from '@/api/exam/extractExamPdf.api';
+import type {
+  ExtractedQuestion,
+  ExtractionResult,
+} from '@/api/exam/extractExamPdf.api';
 
 export const extractQuestionsFromPdfApi = async (file: File) => {
   const formData = new FormData();
@@ -16,9 +19,15 @@ export const extractQuestionsFromPdfApi = async (file: File) => {
   );
 };
 
-export const confirmImportQuestionsApi = async (extractionId: string) => {
+export const confirmImportQuestionsApi = async (payload: {
+  extractionId: string;
+  questions: ExtractedQuestion[];
+}) => {
   return await axiosClient.post<ApiResponse<string>>(
     '/questions/confirm-import',
-    { extraction_id: extractionId },
+    {
+      extraction_id: payload.extractionId,
+      questions: payload.questions,
+    },
   );
 };

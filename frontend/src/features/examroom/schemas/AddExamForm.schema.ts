@@ -7,6 +7,7 @@ export const addExamFormSchema = yup.object().shape({
   status: yup.string().required('Trạng thái là bắt buộc'),
   question_ids: yup.array().of(yup.string().optional()),
   extraction_id: yup.string().optional().nullable(),
+  extracted_questions: yup.array().optional().nullable(),
 });
 
 export type addExamFormSchemaType = yup.InferType<typeof addExamFormSchema>;

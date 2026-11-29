@@ -93,13 +93,16 @@ function QuestionBank() {
 
   const handleConfirmImport = () => {
     if (!extractionId) return;
-    confirmImport(extractionId, {
-      onSuccess: () => {
-        setExtractionId(null);
-        setExtractedQuestions([]);
-        setExtractedSubject('');
+    confirmImport(
+      { extractionId, questions: extractedQuestions },
+      {
+        onSuccess: () => {
+          setExtractionId(null);
+          setExtractedQuestions([]);
+          setExtractedSubject('');
+        },
       },
-    });
+    );
   };
 
   const handleCancelImport = () => {

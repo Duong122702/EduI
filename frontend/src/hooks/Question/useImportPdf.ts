@@ -2,6 +2,7 @@ import {
   confirmImportQuestionsApi,
   extractQuestionsFromPdfApi,
 } from '@/api/question/importQuestionFromPdf.api';
+import type { ExtractedQuestion } from '@/api/exam/extractExamPdf.api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 export const useExtractQuestionsPdf = () => {
@@ -18,8 +19,10 @@ export const useConfirmImport = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (extractionId: string) =>
-      confirmImportQuestionsApi(extractionId),
+    mutationFn: (payload: {
+      extractionId: string;
+      questions: ExtractedQuestion[];
+    }) => confirmImportQuestionsApi(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['questions'] });
     },

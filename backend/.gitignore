@@ -25,3 +25,6 @@ crash.log
 # Nếu bạn dùng database SQLite cục bộ để test
 *.sqlite3
 *.db
+
+# Fine-tuning dataset (chứa dữ liệu đề thi)
+data/finetune_raw/

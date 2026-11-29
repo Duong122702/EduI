@@ -111,8 +111,28 @@ async def extract_questions_from_pdf_route(
     return APIResponse(data=result, message="Trích xuất câu hỏi thành công")
 
 
+class ConfirmImportQuestion(BaseModel):
+    content: str
+    question_type: str = Field(alias="questionType", default="Trắc nghiệm")
+    options: dict[str, dict[str, str | None]] | None = None
+    image_url: str | None = Field(None, alias="imageUrl")
+    source_label: str = Field("", alias="sourceLabel")
+    score_weight: float = Field(0, alias="scoreWeight")
+    is_passage: bool = Field(False, alias="isPassage")
+    temp_id: str | None = Field(None, alias="tempId")
+    temp_parent_id: str | None = Field(None, alias="tempParentId")
+    correct_answer: str = Field("", alias="correctAnswer")
+    explanation: str | None = None
+    subject: str = ""
+
+    model_config = {"populate_by_name": True}
+
+
 class ConfirmImportBody(BaseModel):
     extraction_id: str = Field(..., description="ID trích xuất từ Redis cache")
+    questions: list[ConfirmImportQuestion] | None = Field(
+        None, description="Câu hỏi đã chỉnh sửa (nếu có). Nếu None, dùng dữ liệu gốc từ Redis."
+    )
 
 
 @router.post(
@@ -124,7 +144,18 @@ async def confirm_import_questions_route(
     body: ConfirmImportBody,
 ):
     cached = await extraction_service.get_extraction(body.extraction_id)
-    questions_dicts = [q.model_dump(by_alias=False) for q in cached.questions]
+
+    if body.questions is not None:
+        subject = cached.exam_metadata.subject
+        questions_dicts = []
+        for q in body.questions:
+            d = q.model_dump(by_alias=False)
+            if not d.get("subject"):
+                d["subject"] = subject
+            questions_dicts.append(d)
+    else:
+        questions_dicts = [q.model_dump(by_alias=False) for q in cached.questions]
+
     from src.app.crud.crud_questions import QuestionCRUD
 
     inserted_ids = await QuestionCRUD().add_multiple_questions_crud(db, questions_dicts)

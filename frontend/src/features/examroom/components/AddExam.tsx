@@ -42,6 +42,7 @@ const defaultFormValues: addExamFormSchemaType = {
   status: 'Uncompleted',
   question_ids: [],
   extraction_id: null,
+  extracted_questions: null,
 };
 
 export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
@@ -78,7 +79,12 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
   };
 
   const onSubmit = (data: addExamFormSchemaType) => {
-    addExam(data, {
+    const payload = {
+      ...data,
+      extracted_questions:
+        extractedQuestions.length > 0 ? extractedQuestions : null,
+    };
+    addExam(payload, {
       onSuccess: () => {
         setIsOpen(false);
         form.reset();

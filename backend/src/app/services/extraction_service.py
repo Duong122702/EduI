@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 
 from fastapi import status
@@ -14,6 +15,8 @@ from src.app.schemas.exam.response.extraction_response import (
 from src.app.services.ai_agents.pipeline import extract_exam_from_text
 from src.app.utils.pdf_parser import extract_text_with_image_placeholders
 from src.app.utils.storage import upload_bytes_to_supabase
+
+logger = logging.getLogger("fastapi_logger")
 
 EXTRACTION_TTL = 60 * 30
 REDIS_PREFIX = "extraction:"
@@ -142,7 +145,8 @@ class ExtractionService:
                     correct_answer=str(q.get("correct_answer") or ""),
                     explanation=str(q["explanation"]) if q.get("explanation") else None,
                 ))
-            except Exception:
+            except Exception as e:
+                logger.warning(f"Skipped question due to error: {e} | raw data: {q}")
                 continue
 
         return processed
