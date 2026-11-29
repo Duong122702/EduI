@@ -114,7 +114,7 @@ class UserService:
         session_data = UserSessionCreate(
             user_id=user.id,
             refresh_token=new_refresh_token,
-            expires_at=datetime.now() + timedelta(days=session_expires_days),
+            expires_at=datetime.now(UTC) + timedelta(days=session_expires_days),
         )
         crud = UserSessionCRUD()
         await crud.register_user_session(session_data=session_data, db=db)
@@ -200,12 +200,7 @@ class UserService:
             )
 
         # 4. Kiểm tra hết hạn trong DB
-        now = (
-            datetime.now(UTC)
-            if session_record.expires_at.tzinfo
-            else datetime.now()
-        )
-        if session_record.expires_at < now:
+        if session_record.expires_at < datetime.now(UTC):
             raise CustomAPIException(
                 status_code=401, code="TOKEN_EXPIRED", message="Phiên đã hết hạn."
             )
