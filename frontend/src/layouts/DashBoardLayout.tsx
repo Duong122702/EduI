@@ -20,7 +20,7 @@ export const DashBoardLayout = () => {
               </span>
             </div>
           </div>
-          {role?.toUpperCase() === 'TEACHER' ? (
+          {role === 'teacher' ? (
             <nav className="space-y-1.5">
               <NavItem
                 iconName="iconDashboard"

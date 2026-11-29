@@ -1,7 +1,7 @@
 import * as Yup from 'yup';
 import type { UserRole } from '../../../store/authStore';
 
-const VALID_ROLES: UserRole[] = ['STUDENT', 'TEACHER'];
+const VALID_ROLES: UserRole[] = ['student', 'teacher'];
 
 export const registerSchema = Yup.object().shape({
   fullName: Yup.string().required('Họ và tên là bắt buộc'),

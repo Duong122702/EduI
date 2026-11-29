@@ -37,7 +37,7 @@ function Register({ currentTab }: RegisterProps) {
       email: '',
       fullName: '',
       password: '',
-      role: 'TEACHER',
+      role: 'teacher',
       acceptTerms: false,
     },
   });
@@ -93,35 +93,35 @@ function Register({ currentTab }: RegisterProps) {
               <FormControl>
                 <div className="mt-2 grid grid-cols-2 gap-3">
                   <div
-                    className={`${field.value === 'STUDENT' ? 'border-primary' : 'border-gray-300 hover:border-gray-400'} relative cursor-pointer rounded-xl border-2 p-3 text-center transition-all duration-300`}
-                    onClick={() => field.onChange('STUDENT')}
+                    className={`${field.value === 'student' ? 'border-primary' : 'border-gray-300 hover:border-gray-400'} relative cursor-pointer rounded-xl border-2 p-3 text-center transition-all duration-300`}
+                    onClick={() => field.onChange('student')}
                   >
                     <div
-                      className={`${field.value === 'STUDENT' ? 'block' : 'hidden'} text-primary-dark absolute top-2 right-2`}
+                      className={`${field.value === 'student' ? 'block' : 'hidden'} text-primary-dark absolute top-2 right-2`}
                     >
                       <CustomIcon name="iconCheck" />
                     </div>
                     <CustomIcon
                       name="logo"
-                      className={`${field.value === 'STUDENT' ? 'text-primary-dark' : 'text-gray-400'} mx-auto mb-2 h-6 w-6`}
+                      className={`${field.value === 'student' ? 'text-primary-dark' : 'text-gray-400'} mx-auto mb-2 h-6 w-6`}
                     />
                     <p
-                      className={`${field.value === 'STUDENT' ? 'text-gray-800' : 'text-gray-400'} text-center text-xs leading-relaxed font-semibold`}
+                      className={`${field.value === 'student' ? 'text-gray-800' : 'text-gray-400'} text-center text-xs leading-relaxed font-semibold`}
                     >
                       Học viên / Thí sinh
                     </p>
                   </div>
                   <div
                     className={`${
-                      field.value === 'TEACHER'
+                      field.value === 'teacher'
                         ? 'border-primary'
                         : 'border-gray-300 hover:border-gray-400'
                     } relative cursor-pointer rounded-xl border-2 p-3 text-center transition-all duration-300`}
-                    onClick={() => field.onChange('TEACHER')}
+                    onClick={() => field.onChange('teacher')}
                   >
                     <div
                       className={`${
-                        field.value === 'TEACHER' ? 'block' : 'hidden'
+                        field.value === 'teacher' ? 'block' : 'hidden'
                       } text-primary-dark absolute top-2 right-2`}
                     >
                       <CustomIcon name="iconCheck" />
@@ -129,14 +129,14 @@ function Register({ currentTab }: RegisterProps) {
                     <CustomIcon
                       name="iconRepresent"
                       className={`${
-                        field.value === 'TEACHER'
+                        field.value === 'teacher'
                           ? 'text-primary-dark'
                           : 'text-gray-300'
                       } mx-auto mb-2 h-6 w-6`}
                     />
                     <p
                       className={`${
-                        field.value === 'TEACHER'
+                        field.value === 'teacher'
                           ? 'text-gray-800'
                           : 'text-gray-400'
                       } text-center text-xs leading-relaxed font-semibold`}

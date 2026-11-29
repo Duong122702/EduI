@@ -3,7 +3,7 @@ import type { User } from '../Models/user.model';
 import { persist } from 'zustand/middleware';
 import { logoutApi } from '../api/auth/logout.api';
 
-export type UserRole = 'STUDENT' | 'TEACHER';
+export type UserRole = 'student' | 'teacher';
 
 interface AuthState {
   user: User | null;
