@@ -149,6 +149,18 @@ class UserService:
         await db.commit()
         return user
 
+    async def logout(
+        self,
+        user_id: UUID,
+        refresh_token: str,
+        db: AsyncSession,
+    ) -> None:
+        session_record = await user_session_crud.get_user_session(refresh_token, db)
+        if session_record and session_record.user_id == user_id and not session_record.is_revoked:
+            session_record.is_revoked = True
+            db.add(session_record)
+            await db.commit()
+
     async def refresh_session(
         self,
         refresh_token: str,

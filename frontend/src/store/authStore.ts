@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { User } from '../Models/user.model';
-import Cookies from 'js-cookie';
 import { persist } from 'zustand/middleware';
+import { logoutApi } from '../api/auth/logout.api';
 
 export type UserRole = 'STUDENT' | 'TEACHER';
 
@@ -25,7 +25,7 @@ export const useAuthStore = create<AuthState>()(
       loginSuccess: (accessToken, user) =>
         set({ accessToken, user, role: user.role, isAuthenticated: true }),
       logout: () => {
-        Cookies.remove('refresh_token');
+        logoutApi().catch(() => {});
         set({
           user: null,
           accessToken: null,

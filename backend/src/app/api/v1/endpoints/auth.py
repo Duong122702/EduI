@@ -103,6 +103,25 @@ async def get_profile_routes(
     return APIResponse(data=user_data)
 
 
+@router.post("/logout", response_model=APIResponse, status_code=status.HTTP_200_OK)
+async def logout_route(
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    refresh_token: Annotated[str | None, Cookie()] = None,
+) -> APIResponse:
+    if refresh_token:
+        await user_service.logout(current_user.id, refresh_token, db)
+
+    response.delete_cookie(
+        key="refresh_token",
+        httponly=True,
+        secure=True,
+        samesite="strict",
+    )
+    return APIResponse(message="Đăng xuất thành công.")
+
+
 @router.post("/refresh", response_model=APIResponse[str])
 async def get_new_token_route(
     request: Request,
