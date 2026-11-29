@@ -1,11 +1,10 @@
-import axios from 'axios';
+import type { ApiResponse } from '../../schemas/response/apiResponse';
+import axiosClient from '../config/axiosClient';
 
 export const refreshTokenApi = async () => {
-  return await axios.post(
-    'https://api.your-exam-domain.com/auth/refresh',
+  return await axiosClient.post<ApiResponse<string>>(
+    '/auth/refresh',
     {},
-    {
-      withCredentials: true,
-    }
+    { withCredentials: true }
   );
 };

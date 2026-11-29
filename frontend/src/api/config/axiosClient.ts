@@ -1,5 +1,4 @@
 import axios, { type AxiosError } from 'axios';
-import Cookies from 'js-cookie';
 import { useAuthStore } from '../../store/authStore';
 import { refreshTokenApi } from '../auth/refresh.api';
 import type { CustomApiError } from '../../types/exception.type';
@@ -84,28 +83,14 @@ axiosClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshToken = Cookies.get('refresh_token');
-        if (!refreshToken) throw new Error('No refresh token available');
-
-        // Gọi API cấp lại Access Token mới
         const res = await refreshTokenApi();
-        const { accessToken: newAccessToken, refreshToken: newRefreshToken } =
-          res.data;
+        const newAccessToken = res.data.data;
 
-        // Cập nhật State Zustand
         useAuthStore.setState((state) => ({
           ...state,
           accessToken: newAccessToken,
           isAuthenticated: true,
         }));
-
-        if (newRefreshToken) {
-          Cookies.set('refresh_token', newRefreshToken, {
-            expires: 30,
-            secure: true,
-            sameSite: 'strict',
-          });
-        }
 
         processQueue(null, newAccessToken);
         isRefreshing = false;
