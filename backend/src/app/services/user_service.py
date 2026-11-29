@@ -47,7 +47,7 @@ class UserService:
 
     async def verify_email(self, token: str, db: AsyncSession) -> None:
         try:
-            payload = jwt.decode(token, settings.SECRET_KEY, settings.ALGORITHM)
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
             user_id_str: str | None = payload.get("sub")
 
         except jwt.PyJWTError:
