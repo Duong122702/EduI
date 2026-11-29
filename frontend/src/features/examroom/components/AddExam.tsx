@@ -27,6 +27,7 @@ import { SubjectCombobox } from './SubjectCombobox';
 import { useAddExam } from '@/hooks/Exam/useAddExam';
 import { useExtractPdf } from '@/hooks/Exam/useExtractPdf';
 import type { ExtractedQuestion } from '@/api/exam/extractExamPdf.api';
+import { EditableQuestionCard } from '@/components/ui/EditableQuestionCard';
 
 interface AddExamProps {
   isOpen: boolean;
@@ -83,6 +84,23 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
         form.reset();
         setExtractedQuestions([]);
       },
+    });
+  };
+
+  const handleQuestionEdit = (visibleIdx: number, updated: ExtractedQuestion) => {
+    setExtractedQuestions((prev) => {
+      let count = 0;
+      for (let i = 0; i < prev.length; i++) {
+        if (!prev[i].isPassage) {
+          if (count === visibleIdx) {
+            const next = [...prev];
+            next[i] = updated;
+            return next;
+          }
+          count++;
+        }
+      }
+      return prev;
     });
   };
 
@@ -258,30 +276,12 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
                   </div>
                   <div className="mt-3 max-h-[600px] space-y-3 overflow-y-auto rounded-xl border border-slate-200 p-3">
                     {actualQuestions.map((q, idx) => (
-                      <div
+                      <EditableQuestionCard
                         key={q.tempId || idx}
-                        className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
-                      >
-                        <div className="mb-2 flex items-center gap-2">
-                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white">
-                            {idx + 1}
-                          </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                            {q.questionType}
-                          </span>
-                        </div>
-                        <p className="text-sm text-slate-800">{q.content}</p>
-                        {q.options && (
-                          <div className="mt-2 space-y-1 pl-4">
-                            {Object.entries(q.options).map(([key, opt]) => (
-                              <p key={key} className="text-xs text-slate-600">
-                                <span className="font-semibold">{key}.</span>{' '}
-                                {opt.content}
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                        question={q}
+                        index={idx}
+                        onSave={(updated) => handleQuestionEdit(idx, updated)}
+                      />
                     ))}
                   </div>
                 </div>

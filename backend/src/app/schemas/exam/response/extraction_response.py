@@ -23,6 +23,8 @@ class ExtractedQuestionResponse(AppBaseModel):
     is_passage: bool = False
     temp_id: str | None = None
     temp_parent_id: str | None = None
+    correct_answer: str = ""
+    explanation: str | None = None
 
 
 class ExtractionResponse(AppBaseModel):

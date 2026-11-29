@@ -139,6 +139,8 @@ class ExtractionService:
                     is_passage=is_passage,
                     temp_id=str(q["temp_id"]) if q.get("temp_id") else None,
                     temp_parent_id=str(q["temp_parent_id"]) if q.get("temp_parent_id") else None,
+                    correct_answer=str(q.get("correct_answer") or ""),
+                    explanation=str(q["explanation"]) if q.get("explanation") else None,
                 ))
             except Exception:
                 continue

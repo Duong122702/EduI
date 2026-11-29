@@ -18,6 +18,7 @@ import type { Question } from '@/Models/questions.model';
 import type { ExtractedQuestion } from '@/api/exam/extractExamPdf.api';
 import type { GetQuestionsParams } from '@/schemas/payload/questionParamPayload.type';
 import { getListLevelQuestion } from '@/utils/getListLevelQuestion';
+import { EditableQuestionCard } from '@/components/ui/EditableQuestionCard';
 import {
   BarChart3,
   Check,
@@ -105,6 +106,30 @@ function QuestionBank() {
     setExtractionId(null);
     setExtractedQuestions([]);
     setExtractedSubject('');
+  };
+
+  const handleQuestionEdit = (index: number, updated: ExtractedQuestion) => {
+    setExtractedQuestions((prev) => {
+      const actualIdx = findActualIndex(prev, index);
+      if (actualIdx === -1) return prev;
+      const next = [...prev];
+      next[actualIdx] = updated;
+      return next;
+    });
+  };
+
+  const findActualIndex = (
+    list: ExtractedQuestion[],
+    visibleIndex: number,
+  ): number => {
+    let count = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (!list[i].isPassage) {
+        if (count === visibleIndex) return i;
+        count++;
+      }
+    }
+    return -1;
   };
 
   const isImporting = isExtracting;
@@ -275,35 +300,12 @@ function QuestionBank() {
           </div>
           <div className="max-h-[600px] space-y-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4">
             {actualQuestions.map((q, idx) => (
-              <div
+              <EditableQuestionCard
                 key={q.tempId || idx}
-                className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
-              >
-                <div className="mb-2 flex items-center gap-2">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white">
-                    {idx + 1}
-                  </span>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                    {q.questionType}
-                  </span>
-                  {q.scoreWeight > 0 && (
-                    <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
-                      {q.scoreWeight} điểm
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-slate-800">{q.content}</p>
-                {q.options && (
-                  <div className="mt-2 space-y-1 pl-4">
-                    {Object.entries(q.options).map(([key, opt]) => (
-                      <p key={key} className="text-xs text-slate-600">
-                        <span className="font-semibold">{key}.</span>{' '}
-                        {opt.content}
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </div>
+                question={q}
+                index={idx}
+                onSave={(updated) => handleQuestionEdit(idx, updated)}
+              />
             ))}
           </div>
         </div>

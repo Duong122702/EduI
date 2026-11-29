@@ -11,6 +11,8 @@ export interface ExtractedQuestion {
   isPassage: boolean;
   tempId: string | null;
   tempParentId: string | null;
+  correctAnswer: string;
+  explanation: string | null;
 }
 
 export interface ExtractionResult {
