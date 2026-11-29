@@ -14,11 +14,12 @@ class ExamService:
         self,
         db: AsyncSession,
         params: ExamSchemaFilter,
+        created_by: UUID,
         page: int = 1,
         page_size: int = 10,
     ) -> ExamResponse:
         exams_list, total = await ExamCRUD().get_all_exam(
-            db, params=params, page=page, page_size=page_size
+            db, params=params, created_by=created_by, page=page, page_size=page_size
         )
         return ExamResponse(data=exams_list, total=total)
 

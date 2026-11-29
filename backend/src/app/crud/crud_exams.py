@@ -16,6 +16,7 @@ class ExamCRUD:
         self,
         db: AsyncSession,
         params: ExamSchemaFilter,
+        created_by: UUID,
         page: int = 1,
         page_size: int = 10,
     ) -> tuple[list[DataResponse], int]:
@@ -25,6 +26,8 @@ class ExamCRUD:
                 "room_codes"
             ),
         ).outerjoin(ExamRoom, Exam.id == ExamRoom.exam_id)
+
+        query = query.where(Exam.created_by == created_by)
 
         if params.title:
             query = query.where(Exam.title.ilike(f"%{params.title}%"))

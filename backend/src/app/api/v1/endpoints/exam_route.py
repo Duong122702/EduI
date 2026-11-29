@@ -35,7 +35,7 @@ async def get_all_exam_route(
     page_size: int = 10,
 ) -> APIResponse[ExamResponse]:
     exams = await exam_service.get_all_exam(
-        db, params=params, page=page, page_size=page_size
+        db, params=params, created_by=teacher.id, page=page, page_size=page_size
     )
     return APIResponse(data=exams, message="Lấy danh sách đề thi thành công")
 
@@ -146,6 +146,12 @@ async def add_questions_to_exam_route(
             status_code=status.HTTP_404_NOT_FOUND,
             code="NOT_FOUND",
             message="Đề thi không tồn tại",
+        )
+    if exam.created_by != teacher.id:
+        raise CustomAPIException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="FORBIDDEN",
+            message="Bạn không có quyền thao tác trên đề thi này",
         )
     if question_ids:
         valid_ids = [qid for qid in question_ids if qid is not None]
