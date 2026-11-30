@@ -1,11 +1,26 @@
 import asyncio
+import logging
 import uuid
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, UploadFile, status
 
-# Giả sử bạn đã khởi tạo supabase client ở src/app/core/supabase.py
 from src.app.core.supabase import supabase
+
+logger = logging.getLogger("fastapi_logger")
+
+# PyMuPDF trả về ext theo định dạng gốc trong PDF ("jpeg", "jpx", "jb2"...),
+# nên phải map sang MIME chuẩn thay vì ghép chuỗi "image/{ext}".
+_EXT_TO_MIME = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "gif": "image/gif",
+    "bmp": "image/bmp",
+    "tif": "image/tiff",
+    "tiff": "image/tiff",
+}
 
 
 async def upload_file_to_supabase(
@@ -79,15 +94,29 @@ async def upload_bytes_to_supabase(
     bucket_name: str = "question_images",
     folder: str | None = None,
 ) -> str | None:
+    """
+    Upload ảnh dạng bytes (trích từ PDF) lên Supabase Storage.
+    Trả về None nếu lỗi để một ảnh hỏng không làm hỏng cả lượt trích xuất,
+    nhưng luôn ghi log đầy đủ để biết nguyên nhân.
+    """
     if not file_bytes:
         return None
+
+    ext = (file_ext or "").lower().lstrip(".")
+    content_type = _EXT_TO_MIME.get(ext)
+    if content_type is None:
+        logger.warning(
+            "Bỏ qua ảnh: định dạng '%s' không hỗ trợ hiển thị trên web "
+            "(cần chuyển sang PNG trước khi upload).",
+            file_ext,
+        )
+        return None
+
+    filename = f"{uuid.uuid4()}.{ext}"
+    clean_folder = folder.strip("/") if folder else ""
+    storage_path = f"{clean_folder}/{filename}" if clean_folder else filename
+
     try:
-        filename = f"{uuid.uuid4()}.{file_ext}"
-        clean_folder = folder.strip("/") if folder else ""
-        storage_path = f"{clean_folder}/{filename}" if clean_folder else filename
-
-        content_type = f"image/{file_ext}" if file_ext != "jpg" else "image/jpeg"
-
         await asyncio.to_thread(
             supabase.storage.from_(bucket_name).upload,
             path=storage_path,
@@ -95,8 +124,14 @@ async def upload_bytes_to_supabase(
             file_options={"content-type": content_type},
         )
         return supabase.storage.from_(bucket_name).get_public_url(storage_path)
-    except Exception as e:
-        print(f"Lỗi upload byte lên Supabase: {e}")
+    except Exception:
+        logger.exception(
+            "Upload ảnh lên Supabase thất bại (bucket=%s, path=%s, type=%s, size=%d bytes)",
+            bucket_name,
+            storage_path,
+            content_type,
+            len(file_bytes),
+        )
         return None
 
 
