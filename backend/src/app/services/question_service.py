@@ -16,7 +16,7 @@ from src.app.schemas.question.response.QuestionForm import QuestionCreateSchema
 from src.app.schemas.question.response.QuestionResponse import QuestionResponse
 from src.app.services.ai_agents.pipeline import extract_exam_from_text
 from src.app.utils.pdf_parser import extract_text_with_image_placeholders
-from src.app.utils.storage import upload_bytes_to_supabase
+from src.app.utils.storage import delete_file_from_supabase, upload_bytes_to_supabase
 
 
 class QuestionService:
@@ -167,7 +167,8 @@ class QuestionService:
 
         return len(inserted_ids), len(parsed_questions)
 
-    async def delete_question(self, db: AsyncSession, id: str):
+    async def delete_question(self, db: AsyncSession, id: str) -> int:
+        """Xoá câu hỏi (kèm câu con nếu là đoạn văn). Trả về số câu con đã xoá."""
         question_id = UUID(id)
         isExist = await QuestionCRUD().check_exist_question_by_id_crud(
             id=question_id, db=db
@@ -178,7 +179,45 @@ class QuestionService:
                 code="ID_NOT_FOUND",
                 message="Id không tồn tại",
             )
-        await QuestionCRUD().delete_question_by_id(id=question_id, db=db)
+        crud = QuestionCRUD()
+        removed = await crud.get_question_with_children(db, question_id)
+
+        # Chặn xoá nếu câu hỏi (hoặc câu con của đoạn văn) đang nằm trong đề thi.
+        usages = await crud.get_exams_using_questions(db, [q.id for q in removed])
+        if usages:
+            exam_titles = list(dict.fromkeys(title for title, _ in usages))
+            shown = ", ".join(f"“{t}”" for t in exam_titles[:3])
+            more = f" và {len(exam_titles) - 3} đề khác" if len(exam_titles) > 3 else ""
+            is_passage = any(q.id == question_id and q.is_passage for q in removed)
+            subject = (
+                "Đoạn văn chung này có câu hỏi con đang được dùng"
+                if is_passage
+                else "Câu hỏi này đang được dùng"
+            )
+            raise CustomAPIException(
+                status_code=status.HTTP_409_CONFLICT,
+                code="QUESTION_IN_USE",
+                message=f"Không thể xóa. {subject} trong đề thi {shown}{more}. "
+                "Hãy gỡ câu hỏi khỏi đề thi trước khi xóa.",
+                details={"exams": exam_titles},
+            )
+
+        await crud.delete_question_by_id(id=question_id, db=db)
+
+        # Dọn ảnh của câu hỏi, các câu con và các phương án trên Supabase Storage.
+        image_urls = {
+            url
+            for q in removed
+            for url in [
+                q.image_url,
+                *[(opt or {}).get("image_url") for opt in (q.options or {}).values()],
+            ]
+            if url
+        }
+        for url in image_urls:
+            await delete_file_from_supabase(url)
+
+        return sum(1 for q in removed if q.id != question_id)
 
     async def update_question(
         self,

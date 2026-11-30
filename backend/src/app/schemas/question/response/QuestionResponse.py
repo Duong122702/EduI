@@ -17,3 +17,4 @@ class QuestionResponse(AppBaseModel):
     subject: str
     image_url: str | None
     parent_id: UUID | None
+    is_passage: bool = False
