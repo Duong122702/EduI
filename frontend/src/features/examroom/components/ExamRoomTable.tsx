@@ -18,7 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CirclePlus,
-  Pencil,
+  ListChecks,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -32,6 +32,7 @@ interface ExamRoomTableProps {
   totalExams: number;
   isPending: boolean;
   setIsAddExamOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  onViewQuestions: (exam: Exam) => void;
 }
 
 export const ExamRoomTable = ({
@@ -43,6 +44,7 @@ export const ExamRoomTable = ({
   params,
   setParams,
   setIsAddExamOpen,
+  onViewQuestions,
 }: ExamRoomTableProps) => {
   const totalPages = Math.ceil(totalExams / (params.page_size || 10)) || 1;
   const handleChangePage = (newPage: number) => {
@@ -79,6 +81,7 @@ export const ExamRoomTable = ({
                 <TabsList className="w-full rounded-lg bg-transparent p-2">
                   {['all', 'Chốt đề', 'Bản nháp'].map((item) => (
                     <TabsTrigger
+                      key={item}
                       value={item}
                       className="w-1/3 text-xs font-bold data-[state=active]:border data-[state=active]:border-teal-400 data-[state=active]:bg-teal-200/30 data-[state=active]:text-teal-800"
                     >
@@ -95,7 +98,7 @@ export const ExamRoomTable = ({
               className="h-11 shrink-0 rounded-2xl bg-orange-500 px-5 font-bold text-white shadow-sm transition-all hover:bg-orange-600"
             >
               <CirclePlus className="mr-2 h-5 w-5" />
-              Thêm câu hỏi mới
+              Thêm đề thi mới
             </Button>
           </div>
         </div>
@@ -146,19 +149,19 @@ export const ExamRoomTable = ({
                       {exam.subject}
                     </Badge>
                   </TableCell>
-                  <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-300/70">
-                    {exam.createdAt}
-                  </TableCell>
                   <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-600">
                     {exam.duration} phút
+                  </TableCell>
+                  <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-600">
+                    {exam.questionCount} câu
                   </TableCell>
                   <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-700">
                     {exam.status === 'Chốt đề' ? 'Chốt đề' : 'Bản nháp'}
                   </TableCell>
                   <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-700">
-                    {exam.roomUsed?.length === 0
+                    {(exam.roomCodes ?? []).filter(Boolean).length === 0
                       ? 'Chưa có phòng thi nào sử dụng'
-                      : exam.roomUsed.join(', ')}
+                      : exam.roomCodes.filter(Boolean).join(', ')}
                   </TableCell>
                   <TableCell className="py-4 pr-2 pl-4 text-right">
                     <div className="flex items-center justify-end gap-1">
@@ -166,9 +169,10 @@ export const ExamRoomTable = ({
                         variant="ghost"
                         size="icon"
                         className="h-9 w-9 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        onClick={() => {}}
+                        title="Xem & gỡ câu hỏi trong đề"
+                        onClick={() => onViewQuestions(exam)}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <ListChecks className="h-4 w-4" />
                       </Button>
                       <ConfirmPopover
                         title="Delete this question?"

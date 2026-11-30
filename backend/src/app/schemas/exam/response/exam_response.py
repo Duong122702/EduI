@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from src.app.schemas.base import AppBaseModel
+from src.app.schemas.question.response.QuestionResponse import QuestionResponse
 
 
 class DataResponse(AppBaseModel):
@@ -14,8 +15,23 @@ class DataResponse(AppBaseModel):
     status: str
     subject: str
     room_codes: list[str | None] = []
+    # Số câu hỏi thật trong đề (không tính đoạn văn chung).
+    question_count: int = 0
 
 
 class ExamResponse(AppBaseModel):
-    data: list[DataResponse]
+    # Tên "exams" khớp với frontend (trước là "data" nên danh sách đề luôn rỗng).
+    exams: list[DataResponse]
     total: int
+
+
+class ExamQuestionResponse(QuestionResponse):
+    order_index: int
+
+
+class ExamQuestionsResponse(AppBaseModel):
+    exam_id: uuid.UUID
+    title: str
+    subject: str
+    room_codes: list[str] = []
+    questions: list[ExamQuestionResponse]

@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +11,10 @@ from src.app.crud.crud_questions import QuestionCRUD
 from src.app.model.user import User
 from src.app.schemas.exam.create_exam_schema import CreateExamSchema
 from src.app.schemas.exam.exam_schema import ExamSchemaFilter
-from src.app.schemas.exam.response.exam_response import ExamResponse
+from src.app.schemas.exam.response.exam_response import (
+    ExamQuestionsResponse,
+    ExamResponse,
+)
 from src.app.schemas.exam.response.extraction_response import ExtractionResponse
 from src.app.schemas.response import APIResponse
 from src.app.services.exam_service import (
@@ -105,6 +109,42 @@ async def create_exam_route(
         await extraction_service.delete_extraction(data.extraction_id)
 
     return APIResponse(message="Tạo đề thi thành công")
+
+
+@router.get(
+    "/{exam_id}/questions",
+    response_model=APIResponse[ExamQuestionsResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def get_exam_questions_route(
+    exam_id: UUID,
+    teacher: Annotated[User, Depends(get_current_teacher)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse[ExamQuestionsResponse]:
+    data = await exam_service.get_exam_questions_view(db, exam_id, teacher.id)
+    return APIResponse(data=data, message="Lấy câu hỏi của đề thi thành công")
+
+
+@router.delete(
+    "/{exam_id}/questions/{question_id}",
+    response_model=APIResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def remove_question_from_exam_route(
+    exam_id: UUID,
+    question_id: UUID,
+    teacher: Annotated[User, Depends(get_current_teacher)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse:
+    removed = await exam_service.remove_question_from_exam(db, exam_id, question_id, teacher.id)
+    n_passages = sum(1 for q in removed if q.is_passage)
+    n_questions = len(removed) - n_passages
+    parts = []
+    if n_questions:
+        parts.append(f"{n_questions} câu hỏi")
+    if n_passages:
+        parts.append(f"{n_passages} đoạn văn chung")
+    return APIResponse(message=f"Đã gỡ {' và '.join(parts)} khỏi đề thi")
 
 
 @router.post(

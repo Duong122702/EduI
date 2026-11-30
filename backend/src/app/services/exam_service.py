@@ -21,7 +21,12 @@ from src.app.model.question_exams import QuestionExam
 from src.app.model.questions import Questions
 from src.app.schemas.exam.create_exam_schema import CreateExamSchema
 from src.app.schemas.exam.exam_schema import ExamSchemaFilter
-from src.app.schemas.exam.response.exam_response import ExamResponse
+from src.app.schemas.exam.response.exam_response import (
+    ExamQuestionResponse,
+    ExamQuestionsResponse,
+    ExamResponse,
+)
+from src.app.schemas.question.response.QuestionResponse import QuestionResponse
 
 
 class _QuestionLike(Protocol):
@@ -84,7 +89,87 @@ class ExamService:
         exams_list, total = await ExamCRUD().get_all_exam(
             db, params=params, created_by=created_by, page=page, page_size=page_size
         )
-        return ExamResponse(data=exams_list, total=total)
+        return ExamResponse(exams=exams_list, total=total)
+
+    async def get_owned_exam(self, db: AsyncSession, exam_id: UUID, teacher_id: UUID) -> Exam:
+        exam = await db.get(Exam, exam_id)
+        if exam is None:
+            raise CustomAPIException(
+                status_code=status.HTTP_404_NOT_FOUND, code="NOT_FOUND", message="Đề thi không tồn tại"
+            )
+        if exam.created_by != teacher_id:
+            raise CustomAPIException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="FORBIDDEN",
+                message="Bạn không có quyền thao tác trên đề thi này",
+            )
+        return exam
+
+    async def get_exam_questions_view(
+        self, db: AsyncSession, exam_id: UUID, teacher_id: UUID
+    ) -> ExamQuestionsResponse:
+        exam = await self.get_owned_exam(db, exam_id, teacher_id)
+        crud = ExamCRUD()
+        rows = await crud.get_exam_question_rows(db, exam.id)
+        return ExamQuestionsResponse(
+            exam_id=exam.id,
+            title=exam.title,
+            subject=exam.subject,
+            room_codes=await crud.get_room_codes_of_exam(db, exam.id),
+            questions=[
+                ExamQuestionResponse.model_validate(
+                    {**QuestionResponse.model_validate(q).model_dump(), "order_index": link.order_index}
+                )
+                for link, q in rows
+            ],
+        )
+
+    async def remove_question_from_exam(
+        self, db: AsyncSession, exam_id: UUID, question_id: UUID, teacher_id: UUID
+    ) -> list[Questions]:
+        """
+        Gỡ một câu khỏi đề (câu hỏi vẫn còn trong ngân hàng). Trả về các câu đã gỡ.
+        - Gỡ đoạn văn chung -> gỡ luôn các câu con của nó trong đề.
+        - Gỡ câu con cuối cùng của một đoạn văn -> gỡ luôn đoạn văn đó.
+        - Đề đã gắn vào phòng thi -> chặn (học sinh có thể đang làm / đã nộp bài).
+        """
+        exam = await self.get_owned_exam(db, exam_id, teacher_id)
+        crud = ExamCRUD()
+
+        room_codes = await crud.get_room_codes_of_exam(db, exam.id)
+        if room_codes:
+            raise CustomAPIException(
+                status_code=status.HTTP_409_CONFLICT,
+                code="EXAM_IN_USE",
+                message="Không thể gỡ câu hỏi vì đề đang được dùng trong phòng thi "
+                f"{', '.join(room_codes)}. Hãy gỡ đề khỏi phòng thi trước.",
+                details={"room_codes": room_codes},
+            )
+
+        rows = await crud.get_exam_question_rows(db, exam.id)
+        in_exam = {q.id: q for _, q in rows}
+        target = in_exam.get(question_id)
+        if target is None:
+            raise CustomAPIException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                code="NOT_FOUND",
+                message="Câu hỏi không nằm trong đề thi này",
+            )
+
+        to_remove = {target.id}
+        if target.is_passage:
+            to_remove |= {q.id for q in in_exam.values() if q.parent_id == target.id}
+        elif target.parent_id and target.parent_id in in_exam:
+            siblings_left = [
+                q for q in in_exam.values()
+                if q.parent_id == target.parent_id and q.id not in to_remove
+            ]
+            if not siblings_left:
+                to_remove.add(target.parent_id)
+
+        remaining = [link for link, q in rows if q.id not in to_remove]
+        await crud.remove_links_and_reorder(db, exam.id, to_remove, remaining)
+        return [q for _, q in rows if q.id in to_remove]
 
     async def get_exam_by_id(self, db: AsyncSession, exam_id: str) -> Exam | None:
         exam = await ExamCRUD().get_exam_by_id(db, exam_id)
