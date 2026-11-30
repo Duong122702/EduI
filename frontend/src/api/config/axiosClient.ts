@@ -10,6 +10,8 @@ const axiosClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  // Bắt buộc để trình duyệt lưu/gửi cookie refresh_token (httpOnly) khi gọi cross-origin
+  withCredentials: true,
 });
 
 // 2. Request Interceptor: Tự động gắn Access Token nếu chưa có
@@ -56,13 +58,17 @@ axiosClient.interceptors.response.use(
 
     // Xử lý khi gặp lỗi 401 (Unauthorized)
     if (error.response?.status === 401 && !(originalRequest as any)._retry) {
-      const isAuthRequest =
-        originalRequest.url?.includes('/auth/refresh') ||
-        originalRequest.url?.includes('/auth/login');
+      const url = originalRequest.url ?? '';
 
-      // Nếu chính request login hoặc refresh bị 401 -> Logout ngay, tránh vòng lặp
-      if (isAuthRequest) {
-        useAuthStore.getState().logout();
+      // 401 của login = sai mật khẩu -> chỉ trả lỗi cho form, không đụng tới phiên
+      if (url.includes('auth/login')) {
+        return Promise.reject(apiError || error);
+      }
+
+      // 401 của refresh/logout -> phiên đã hỏng: chỉ xoá state local.
+      // KHÔNG gọi logout() (sẽ gọi lại /auth/logout -> 401 -> refresh -> vòng lặp vô hạn)
+      if (url.includes('auth/refresh') || url.includes('auth/logout')) {
+        useAuthStore.getState().clearAuth();
         return Promise.reject(apiError || error);
       }
 
@@ -101,7 +107,7 @@ axiosClient.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         isRefreshing = false;
-        useAuthStore.getState().logout();
+        useAuthStore.getState().clearAuth();
         return Promise.reject(refreshError);
       }
     }

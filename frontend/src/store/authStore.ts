@@ -11,8 +11,18 @@ interface AuthState {
   isAuthenticated: boolean;
   role: UserRole | null;
   loginSuccess: (accessToken: string, user: User) => void;
+  /** Đăng xuất chủ động: gọi API thu hồi phiên rồi xoá state */
   logout: () => void;
+  /** Chỉ xoá state phía client, KHÔNG gọi API (dùng khi phiên đã hỏng) */
+  clearAuth: () => void;
 }
+
+const emptyAuth = {
+  user: null,
+  accessToken: null,
+  role: null,
+  isAuthenticated: false,
+};
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -26,13 +36,9 @@ export const useAuthStore = create<AuthState>()(
         set({ accessToken, user, role: user.role, isAuthenticated: true }),
       logout: () => {
         logoutApi().catch(() => {});
-        set({
-          user: null,
-          accessToken: null,
-          role: null,
-          isAuthenticated: false,
-        });
+        set(emptyAuth);
       },
+      clearAuth: () => set(emptyAuth),
     }),
     {
       name: 'auth-storage', // Tên key trong localStorage

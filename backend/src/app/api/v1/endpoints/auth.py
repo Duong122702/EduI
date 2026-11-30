@@ -107,11 +107,12 @@ async def get_profile_routes(
 async def logout_route(
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
     refresh_token: Annotated[str | None, Cookie()] = None,
 ) -> APIResponse:
+    # Không yêu cầu access token: logout phải chạy được cả khi access token đã hết hạn.
+    # Quyền thu hồi phiên dựa trên việc sở hữu refresh_token (httpOnly cookie).
     if refresh_token:
-        await user_service.logout(current_user.id, refresh_token, db)
+        await user_service.logout(refresh_token, db)
 
     response.delete_cookie(
         key="refresh_token",
