@@ -3,7 +3,12 @@ import type { OptionKey } from '../FormDataAdd';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { ImagePlus, X } from 'lucide-react';
-import { RadioGroupItem } from '@/components/ui/radio-group';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+  STATEMENT_LABEL,
+  parseTrueFalseAnswer,
+  serializeTrueFalseAnswer,
+} from '@/utils/questionAnswer';
 import { Label } from '@/components/ui/label';
 import type { UseFormReturn } from 'react-hook-form';
 import type { QuestionFormAddValue } from '@/features/questionbank/Schemas/AddFormSchema';
@@ -27,6 +32,7 @@ export const RenderOptionItem = ({
   const previewUrl =
     selectedFile instanceof File ? URL.createObjectURL(selectedFile) : null;
   const contentValue = form.watch(`options.${optionKey}.content`) || '';
+  const tfValue = parseTrueFalseAnswer(form.watch('correct_answer'))[optionKey];
 
   const { handleFileChange, handleRemoveImage, fileInputRefs } =
     useHandleFile(form);
@@ -35,13 +41,17 @@ export const RenderOptionItem = ({
     <div className="space-y-2 rounded-xl border border-gray-100 bg-gray-50/60 p-3 transition-all hover:border-gray-200">
       <div className="flex items-center gap-3">
         <span className="w-5 text-center text-sm font-bold text-gray-700">
-          {optionKey}
+          {isTrueFalse ? `${STATEMENT_LABEL[optionKey]})` : optionKey}
         </span>
 
         {/* Ô nhập nội dung chữ */}
         <div className="flex-1">
           <Input
-            placeholder={`Lựa chọn ${optionKey}`}
+            placeholder={
+              isTrueFalse
+                ? `Ý ${STATEMENT_LABEL[optionKey]}`
+                : `Lựa chọn ${optionKey}`
+            }
             value={contentValue}
             onChange={(e) =>
               form.setValue(`options.${optionKey}.content`, e.target.value, {
@@ -96,7 +106,23 @@ export const RenderOptionItem = ({
             </Label>
           </div>
         ) : (
-          <div className="flex items-center space-x-2 pl-1">
+          // Mỗi ý có RadioGroup riêng để chọn Đúng/Sai độc lập cho cả 4 ý.
+          <RadioGroup
+            value={
+              tfValue === undefined
+                ? ''
+                : `${optionKey}_${tfValue ? 'TRUE' : 'FALSE'}`
+            }
+            onValueChange={(value) => {
+              const next = parseTrueFalseAnswer(form.getValues('correct_answer'));
+              next[optionKey] = value.endsWith('_TRUE');
+              form.setValue('correct_answer', serializeTrueFalseAnswer(next), {
+                shouldValidate: true,
+                shouldDirty: true,
+              });
+            }}
+            className="flex items-center space-x-2 pl-1"
+          >
             <div className="flex items-center space-x-1">
               <RadioGroupItem
                 value={`${optionKey}_TRUE`}
@@ -123,7 +149,7 @@ export const RenderOptionItem = ({
                 Sai
               </Label>
             </div>
-          </div>
+          </RadioGroup>
         )}
       </div>
 

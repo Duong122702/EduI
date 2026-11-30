@@ -16,6 +16,7 @@ import type { Question } from '@/Models/questions.model';
 import { checkLimit } from '@/utils/checkLimit';
 import { CornerDownRight, PlusCircle, Trash } from 'lucide-react';
 import { ContentRenderer } from './ContentRenderer';
+import { QuestionAnswerView } from '@/components/shared/QuestionAnswerView';
 
 interface QuestionCardProps {
   question: Question;
@@ -57,13 +58,24 @@ export const QuestionCard = ({
           <span className="font-semibold text-slate-700">
             {isChild ? 'Câu hỏi con:' : `Câu ${index + 1}:`}
           </span>
-          <SubjectBadge subject={subject} topic={question.topic} />
-          <Badge
-            variant="secondary"
-            className="border-transparent bg-orange-100 font-medium text-orange-700"
-          >
-            {question.level}
-          </Badge>
+          <SubjectBadge subject={subject} topic={question.topic ?? undefined} />
+          {question.level && (
+            <Badge
+              variant="secondary"
+              className="border-transparent bg-orange-100 font-medium text-orange-700"
+            >
+              {question.level}
+            </Badge>
+          )}
+          {question.parentId && !isChild && (
+            <Badge
+              variant="secondary"
+              className="border-transparent bg-amber-100 font-medium text-amber-800"
+              title="Đoạn văn chung sẽ tự động được thêm vào đề cùng câu này"
+            >
+              Câu chùm
+            </Badge>
+          )}
         </div>
 
         <div className="flex items-center gap-1">
@@ -148,8 +160,15 @@ export const QuestionCard = ({
         <ContentRenderer
           content={question.content}
           block={true}
-          imageUrl={question.image_url}
+          imageUrl={question.imageUrl}
         />
+        {!question.isPassage && (
+          <QuestionAnswerView
+            questionType={question.questionType}
+            options={question.options}
+            correctAnswer={question.correctAnswer}
+          />
+        )}
       </CardContent>
     </Card>
   );

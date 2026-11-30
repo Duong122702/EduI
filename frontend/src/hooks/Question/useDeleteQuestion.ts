@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteQuestionApi } from '@/api/question/deleteQuestion.api';
-import type { AxiosError } from 'axios';
+
+// axiosClient đã bóc lỗi thành body của backend: { success, error: { code, message } }
+type DeleteError = { error?: { code?: string; message?: string }; message?: string };
 
 export const useDeleteQuestion = () => {
   const queryClient = useQueryClient();
@@ -9,11 +11,11 @@ export const useDeleteQuestion = () => {
     onSuccess: () => {
       // Refresh lại danh sách
       queryClient.invalidateQueries({ queryKey: ['questions'] });
-      //   alert('Xóa câu hỏi thành công!');
     },
-    onError: (error: AxiosError<{ message?: string }>) => {
+    onError: (error: DeleteError) => {
+      // VD câu hỏi đang nằm trong đề thi (QUESTION_IN_USE): hiện đúng lý do từ server.
       const errorMessage =
-        error.response?.data.message || 'Có lỗi xảy ra khi xóa';
+        error?.error?.message || error?.message || 'Có lỗi xảy ra khi xóa';
       alert(errorMessage);
     },
   });

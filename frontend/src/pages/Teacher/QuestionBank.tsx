@@ -18,7 +18,7 @@ import type { Question } from '@/Models/questions.model';
 import type { ExtractedQuestion } from '@/api/exam/extractExamPdf.api';
 import type { GetQuestionsParams } from '@/schemas/payload/questionParamPayload.type';
 import { getListLevelQuestion } from '@/utils/getListLevelQuestion';
-import { EditableQuestionCard } from '@/components/ui/EditableQuestionCard';
+import { ExtractedQuestionList } from '@/components/shared/ExtractedQuestionList';
 import {
   BarChart3,
   Check,
@@ -109,30 +109,6 @@ function QuestionBank() {
     setExtractionId(null);
     setExtractedQuestions([]);
     setExtractedSubject('');
-  };
-
-  const handleQuestionEdit = (index: number, updated: ExtractedQuestion) => {
-    setExtractedQuestions((prev) => {
-      const actualIdx = findActualIndex(prev, index);
-      if (actualIdx === -1) return prev;
-      const next = [...prev];
-      next[actualIdx] = updated;
-      return next;
-    });
-  };
-
-  const findActualIndex = (
-    list: ExtractedQuestion[],
-    visibleIndex: number,
-  ): number => {
-    let count = 0;
-    for (let i = 0; i < list.length; i++) {
-      if (!list[i].isPassage) {
-        if (count === visibleIndex) return i;
-        count++;
-      }
-    }
-    return -1;
   };
 
   const isImporting = isExtracting;
@@ -301,15 +277,11 @@ function QuestionBank() {
               </Button>
             </div>
           </div>
-          <div className="max-h-[600px] space-y-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4">
-            {actualQuestions.map((q, idx) => (
-              <EditableQuestionCard
-                key={q.tempId || idx}
-                question={q}
-                index={idx}
-                onSave={(updated) => handleQuestionEdit(idx, updated)}
-              />
-            ))}
+          <div className="max-h-[600px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4">
+            <ExtractedQuestionList
+              questions={extractedQuestions}
+              onChange={setExtractedQuestions}
+            />
           </div>
         </div>
       ) : (

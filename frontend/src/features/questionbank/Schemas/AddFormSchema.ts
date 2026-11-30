@@ -1,5 +1,6 @@
 // src/features/questionbank/Schemas/AddFormSchema.ts
 import * as Yup from 'yup';
+import { isTrueFalse, isTrueFalseAnswerComplete } from '@/utils/questionAnswer';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const SUPPORTED_FORMATS = [
@@ -40,7 +41,25 @@ export const addFormSchema = Yup.object().shape({
   // 👉 Thêm trường ảnh cho đề bài
   question_image_file: fileSchema,
 
-  correct_answer: Yup.string().required('Đáp án đúng không được để trống'),
+  correct_answer: Yup.string()
+    .default('')
+    .test('answer-by-type', function (value) {
+      const { isPassage, questionType } = this.parent as {
+        isPassage?: boolean;
+        questionType?: string;
+      };
+      if (isPassage) return true; // Đoạn văn chung không có đáp án
+      if (isTrueFalse(questionType)) {
+        return (
+          isTrueFalseAnswerComplete(value) ||
+          this.createError({ message: 'Chọn Đúng hoặc Sai cho cả 4 ý a, b, c, d' })
+        );
+      }
+      return (
+        !!value?.trim() ||
+        this.createError({ message: 'Đáp án đúng không được để trống' })
+      );
+    }),
   options: Yup.object({
     A: singleOptionSchema,
     B: singleOptionSchema,
@@ -51,7 +70,8 @@ export const addFormSchema = Yup.object().shape({
   sourceLabel: Yup.string().optional(),
   scoreWeight: Yup.number().required('Vui lòng nhập số điểm'),
   isPassage: Yup.boolean().optional().default(false),
-  parent_ids: Yup.array().of(Yup.string()).default([]).optional(),
+  // Id các câu con được gắn vào đoạn văn chung (chỉ dùng khi tạo đoạn văn).
+  child_ids: Yup.array().of(Yup.string().required()).default([]).optional(),
 });
 
 export type QuestionFormAddValue = Yup.InferType<typeof addFormSchema>;

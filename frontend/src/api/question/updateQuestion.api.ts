@@ -7,12 +7,17 @@ export const updateQuestionApi = async (
   questionData: QuestionFormAddValue
 ) => {
   const formData = new FormData();
+  const isPassage = !!questionData.isPassage;
 
   formData.append('subject', questionData.subject);
   formData.append('level', questionData.level || 'Nhận biết');
   formData.append('question_type', questionData.questionType);
   formData.append('content', questionData.content);
-  formData.append('correct_answer', questionData.correct_answer);
+  // Backend chỉ cập nhật phương án A-D khi biết rõ đây không phải đoạn văn.
+  formData.append('is_passage', String(isPassage));
+  if (!isPassage) {
+    formData.append('correct_answer', questionData.correct_answer ?? '');
+  }
 
   if (questionData.question_image_file instanceof File) {
     formData.append('question_image', questionData.question_image_file);
@@ -22,10 +27,10 @@ export const updateQuestionApi = async (
     formData.append('explanation', questionData.explanation);
   if (questionData.sourceLabel !== undefined)
     formData.append('source_label', String(questionData.sourceLabel));
-  if (questionData.scoreWeight !== undefined)
+  if (questionData.scoreWeight !== undefined && !isPassage)
     formData.append('score_weight', String(questionData.scoreWeight));
 
-  if (questionData.options) {
+  if (questionData.options && !isPassage) {
     (['A', 'B', 'C', 'D'] as const).forEach((key) => {
       const option = questionData.options?.[key];
       if (option) {

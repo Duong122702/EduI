@@ -193,7 +193,7 @@ export const QuestionTable = ({
                   <TableCell className="py-4 pr-4 pl-2">
                     <SubjectBadge
                       subject={question.subject}
-                      topic={question.topic}
+                      topic={question.topic ?? undefined}
                     />
                   </TableCell>
                   <TableCell className="px-4 py-4 font-medium text-slate-700">
@@ -201,6 +201,14 @@ export const QuestionTable = ({
                   </TableCell>
                   <TableCell className="px-4 py-4 text-center font-medium text-slate-600">
                     {question.questionType}
+                    {question.isPassage && (
+                      <Badge
+                        variant="secondary"
+                        className="mt-1 block border-transparent bg-amber-100 text-[11px] font-semibold text-amber-800"
+                      >
+                        Đoạn văn chung
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="px-4 py-4 text-center">
                     <Badge
@@ -226,12 +234,20 @@ export const QuestionTable = ({
                         <Pencil className="h-4 w-4" />
                       </Button>
                       <ConfirmPopover
-                        title="Delete this question?"
-                        description="This action cannot be undone"
+                        title={
+                          question.isPassage
+                            ? 'Xóa đoạn văn chung này?'
+                            : 'Xóa câu hỏi này?'
+                        }
+                        description={
+                          question.isPassage
+                            ? 'Tất cả câu hỏi con thuộc đoạn văn cũng sẽ bị xóa. Không xóa được nếu có câu đang nằm trong đề thi. Không thể hoàn tác.'
+                            : 'Không xóa được nếu câu hỏi đang nằm trong đề thi. Không thể hoàn tác.'
+                        }
                         onConfirm={() => handleDelete(question.id)}
-                        confirmText="Yes, delete"
+                        confirmText="Xóa"
                         confirmVariant="destructive"
-                        cancelText="No"
+                        cancelText="Hủy"
                         side="left"
                       >
                         <Button

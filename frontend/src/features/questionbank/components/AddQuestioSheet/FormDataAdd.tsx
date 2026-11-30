@@ -4,7 +4,7 @@ import { levelColorMap } from '@/constants/levelColor';
 import type { QuestionFormAddValue } from '@/features/questionbank/Schemas/AddFormSchema';
 import { useQuestionOptions } from '@/hooks/Question/useQuestionOptions';
 import type { Question } from '@/Models/questions.model';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { SubjectFormField } from './FormDataAdd/SubjectFormField';
 import { TopicFormField } from './FormDataAdd/TopicFormField';
@@ -23,6 +23,8 @@ interface FormDataAddProps {
   onSubmit: (data: QuestionFormAddValue) => void;
   options?: QuestionFormAddValue['options'];
   questions?: Question[];
+  isEdit?: boolean;
+  open?: boolean;
 }
 
 export type OptionKey = 'A' | 'B' | 'C' | 'D';
@@ -31,12 +33,29 @@ export const FormDataAdd = ({
   form,
   onSubmit,
   questions,
+  isEdit = false,
+  open,
 }: FormDataAddProps) => {
   const { uniqueSubjects } = useQuestionOptions(questions);
   const [openListQuestion, setOpenListQuestion] = useState(false);
   const [selectedQuestions, setSelectedQuestions] = useState<Question[] | null>(
     null
   );
+  const isPassage = form.watch('isPassage');
+
+  // Mở lại form thì bỏ các câu con đã chọn lần trước.
+  useEffect(() => {
+    if (open) setSelectedQuestions(null);
+  }, [open]);
+
+  // Đồng bộ các câu con đã chọn trong hộp thoại vào field child_ids của form.
+  useEffect(() => {
+    form.setValue(
+      'child_ids',
+      (selectedQuestions ?? []).map((q) => q.id),
+      { shouldDirty: true }
+    );
+  }, [selectedQuestions, form]);
   // Thêm 1 ref cho ảnh đề bài trong FormDataAdd:
   const questionImageRef = useRef<HTMLInputElement>(null);
 
@@ -99,8 +118,8 @@ export const FormDataAdd = ({
             levelColorMap={levelColorMap}
           />
 
-          {/* THỂ LOẠI CÂU HỎI VÀ ĐÁP ÁN */}
-          <TypeFormField form={form} />
+          {/* THỂ LOẠI CÂU HỎI VÀ ĐÁP ÁN (đoạn văn chung chỉ chọn loại, không có đáp án) */}
+          <TypeFormField form={form} hideAnswers={!!isPassage} />
 
           {/* NỘI DUNG ĐỀ BÀI */}
           <ContentFormField
@@ -113,22 +132,29 @@ export const FormDataAdd = ({
             questionImageRef={questionImageRef}
           />
           {/* HƯỚNG DẪN GIẢI */}
-          <ExplanationFormField control={form.control} name="explanation" />
+          {!isPassage && (
+            <ExplanationFormField control={form.control} name="explanation" />
+          )}
 
           {/* SỐ THỨ TỰ & ĐIỂM SỐ */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SourceFormField control={form.control} name="sourceLabel" />
 
-            <ScoreFormField control={form.control} name="scoreWeight" />
+            {!isPassage && (
+              <ScoreFormField control={form.control} name="scoreWeight" />
+            )}
           </div>
-          <SubQuestionField
-            control={form.control}
-            name="parent_ids"
-            questions={selectedQuestions || []}
-            onAddQuestion={() => {
-              setOpenListQuestion(true);
-            }}
-          />
+          {isPassage && !isEdit && (
+            <SubQuestionField
+              control={form.control}
+              name="child_ids"
+              questions={selectedQuestions || []}
+              setSelectedQuestions={setSelectedQuestions}
+              onAddQuestion={() => {
+                setOpenListQuestion(true);
+              }}
+            />
+          )}
         </form>
       </Form>
       <ListQuestion

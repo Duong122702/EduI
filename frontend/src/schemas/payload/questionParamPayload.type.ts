@@ -6,6 +6,7 @@ export interface QuestionFilterParams {
   content?: string;
   source_label?: string;
   score_weight?: number;
+  is_passage?: boolean;
 }
 
 export interface GetQuestionsParams extends QuestionFilterParams {

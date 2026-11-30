@@ -1,21 +1,23 @@
+// Khớp với QuestionResponse của backend (API trả về camelCase).
 export interface QuestionOption {
   content?: string;
-  image_url?: string;
+  imageUrl?: string | null;
 }
 
 export interface Question {
   id: string;
-  sourceLabel?: string;
+  sourceLabel?: string | null;
   content: string;
   questionType: 'Trắc nghiệm' | 'Đúng/Sai' | 'Trả lời ngắn' | string;
-  image_url?: string;
-  options?: Record<string, QuestionOption>;
-  correct_answer: string;
-  explanation?: string;
-  score_weight: number;
-  created_at: string;
-  topic?: string;
-  level?: 'Nhận biết' | 'Thông hiểu' | 'Vận dụng' | 'Vận dụng cao' | string;
+  imageUrl?: string | null;
+  options?: Record<string, QuestionOption> | null;
+  correctAnswer: string;
+  explanation?: string | null;
+  scoreWeight: number;
+  topic?: string | null;
+  level?: 'Nhận biết' | 'Thông hiểu' | 'Vận dụng' | 'Vận dụng cao' | string | null;
   subject: string;
-  parent_id?: string;
+  parentId?: string | null;
+  /** Đoạn văn chung cho nhiều câu: không có đáp án, không tính điểm. */
+  isPassage?: boolean;
 }

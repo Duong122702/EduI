@@ -34,9 +34,10 @@ export const ListQuestion = ({
   const { data: QUESTIONS } = useQuestions({
     subject,
     question_type: questionType,
+    // Chọn câu để đưa vào đề: không lấy đoạn văn chung (trừ khi đang chọn đoạn văn).
+    is_passage: questionType === 'passage' ? undefined : false,
     page: 1,
     page_size: 10,
-    ...(parentId && { parent_id: parentId }),
   });
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
@@ -63,7 +64,7 @@ export const ListQuestion = ({
                   onSelect={() => {
                     setSelectedQuestions((prev) => {
                       const processedQuestion = parentId
-                        ? { ...question, parent_id: parentId }
+                        ? { ...question, parentId }
                         : question;
                       // Nếu prev đang là null, khởi tạo mảng mới chứa câu hỏi này
                       if (!prev) return [processedQuestion];
@@ -89,18 +90,14 @@ export const ListQuestion = ({
                       : 'text-gray-900'
                   }`}
                 >
-                  {question.image_url && (
+                  {question.imageUrl && (
                     <img
-                      src={question.image_url}
+                      src={question.imageUrl}
                       alt="Question"
                       className="mr-2 h-8 w-8 rounded object-cover"
                     />
                   )}
-                  <ContentRenderer
-                    content={question.content}
-                    block={true}
-                    imageUrl={question.image_url}
-                  />
+                  <ContentRenderer content={question.content} block={true} />
 
                   {isSelected && <Check className="h-4 w-4 text-gray-400" />}
                 </CommandItem>
