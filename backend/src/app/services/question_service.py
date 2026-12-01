@@ -6,7 +6,7 @@ from fastapi import Depends, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app.core.exceptions import CustomAPIException
-from src.app.crud.crud_questions import QuestionCRUD
+from src.app.crud.crud_questions import QuestionCRUD, option_image_urls
 from src.app.schemas.question.QuestionSchema import QuestionFilterParams
 from src.app.schemas.question.QuestionUpdateSchema import QuestionUpdateSchema
 from src.app.schemas.question.response.MostSubjectResponse import (
@@ -208,10 +208,7 @@ class QuestionService:
         image_urls = {
             url
             for q in removed
-            for url in [
-                q.image_url,
-                *[(opt or {}).get("image_url") for opt in (q.options or {}).values()],
-            ]
+            for url in [q.image_url, *option_image_urls(q.options)]
             if url
         }
         for url in image_urls:

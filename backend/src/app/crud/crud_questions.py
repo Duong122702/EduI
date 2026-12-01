@@ -19,6 +19,37 @@ from src.app.schemas.question.response.QuestionForm import QuestionCreateSchema
 from src.app.utils.storage import delete_file_from_supabase, upload_file_to_supabase
 
 
+def normalize_options(options: dict | None) -> dict | None:
+    """
+    Chuẩn hoá phương án về {"A": {"content", "image_url"}, ...}.
+    Frontend gửi lại câu hỏi trích xuất dạng camelCase ("imageUrl"), còn form
+    thêm thủ công lưu "image_url" -> thống nhất một định dạng khi lưu DB.
+    """
+    if not options:
+        return None
+    result = {}
+    for key, opt in options.items():
+        if isinstance(opt, dict):
+            result[key] = {
+                "content": opt.get("content") or "",
+                "image_url": opt.get("image_url") or opt.get("imageUrl"),
+            }
+        elif opt is not None:
+            result[key] = {"content": str(opt), "image_url": None}
+    return result or None
+
+
+def option_image_urls(options: dict | None) -> list[str]:
+    """Ảnh của các phương án (chấp nhận cả dữ liệu cũ lưu "imageUrl")."""
+    return [
+        url
+        for opt in (options or {}).values()
+        if isinstance(opt, dict)
+        for url in [opt.get("image_url") or opt.get("imageUrl")]
+        if url
+    ]
+
+
 class QuestionCRUD:
     async def get_all_questions(
         self,
@@ -201,7 +232,7 @@ class QuestionCRUD:
                 question_type=resolve_question_type(q_type) or q_type,
                 is_passage=is_passage,
                 correct_answer="" if is_passage else (q_data.get("correct_answer") or ""),
-                options=None if is_passage else q_data.get("options"),
+                options=None if is_passage else normalize_options(q_data.get("options")),
                 image_url=q_data.get("image_url"),
                 score_weight=0 if is_passage else q_data.get("score_weight", 0.25),
                 explanation=q_data.get("explanation") or None,

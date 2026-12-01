@@ -7,7 +7,9 @@ import {
   parseTrueFalseAnswer,
 } from '@/utils/questionAnswer';
 
-type OptionValue = { content?: string; imageUrl?: string | null };
+// Câu từ bản trích xuất PDF dùng imageUrl, câu lưu trong ngân hàng dùng image_url.
+type OptionValue = { content?: string; imageUrl?: string | null; image_url?: string | null };
+const optionImage = (opt: OptionValue) => opt.imageUrl ?? opt.image_url ?? null;
 
 interface QuestionAnswerViewProps {
   questionType: string;
@@ -62,9 +64,9 @@ export function QuestionAnswerView({
               </span>
               <div className="flex-1 text-slate-700">
                 <MixedContent content={opt.content ?? ''} />
-                {opt.imageUrl && (
+                {optionImage(opt) && (
                   <img
-                    src={opt.imageUrl}
+                    src={optionImage(opt) ?? undefined}
                     alt={`Hình ý ${STATEMENT_LABEL[key]}`}
                     className="mt-1 max-h-24 rounded border border-slate-100"
                   />
@@ -103,9 +105,9 @@ export function QuestionAnswerView({
           >
             <span className="font-semibold">{key}.</span>{' '}
             <MixedContent content={opt.content ?? ''} />
-            {opt.imageUrl && (
+            {optionImage(opt) && (
               <img
-                src={opt.imageUrl}
+                src={optionImage(opt) ?? undefined}
                 alt={`Hình ${key}`}
                 className="mt-1 inline-block h-16 rounded border border-slate-100"
               />

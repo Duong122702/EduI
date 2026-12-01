@@ -1,6 +1,8 @@
 // Khớp với QuestionResponse của backend (API trả về camelCase).
+// options được lưu nguyên dạng JSON trong DB: key ảnh là image_url.
 export interface QuestionOption {
   content?: string;
+  image_url?: string | null;
   imageUrl?: string | null;
 }
 
