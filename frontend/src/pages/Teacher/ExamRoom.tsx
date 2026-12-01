@@ -5,9 +5,12 @@ import { useExams } from '@/hooks/Exam/useExam';
 import type { ExamParamPayload } from '@/schemas/payload/examParamPayload.type';
 import { CirclePlay, FileCheck, FileStack } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ExamQuestionsSheet } from '@/features/examroom/components/ExamQuestionsSheet';
+import type { Exam } from '@/Models/exams.model';
 
 export const ExamRoom = () => {
   const [isAddExamOpen, setIsAddExamOpen] = useState(false);
+  const [viewingExam, setViewingExam] = useState<Exam | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [params, setParams] = useState<ExamParamPayload>({
     page: 1,
@@ -20,7 +23,8 @@ export const ExamRoom = () => {
     const timer = setTimeout(() => {
       setParams((prevParams) => ({
         ...prevParams,
-        search: searchQuery,
+        title: searchQuery, // backend lọc theo `title`
+        page: 1,
       }));
     }, 400); // 400ms delay
 
@@ -137,10 +141,15 @@ export const ExamRoom = () => {
             totalExams={totalExams}
             isPending={isPending}
             setIsAddExamOpen={setIsAddExamOpen}
+            onViewQuestions={setViewingExam}
           />
         </div>
       </div>
       <AddExam isOpen={isAddExamOpen} setIsOpen={setIsAddExamOpen} />
+      <ExamQuestionsSheet
+        exam={viewingExam}
+        onOpenChange={(open) => !open && setViewingExam(null)}
+      />
     </>
   );
 };

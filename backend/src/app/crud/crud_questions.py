@@ -1,11 +1,14 @@
 import asyncio
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import UploadFile, status
-from sqlalchemy import delete, desc, exists, func, select
+from sqlalchemy import delete, desc, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.app.constant.subject_rules import resolve_question_type
 from src.app.core.exceptions import CustomAPIException
+from src.app.model.exams import Exam
+from src.app.model.question_exams import QuestionExam
 from src.app.model.questions import Questions
 from src.app.schemas.question.QuestionSchema import QuestionFilterParams
 from src.app.schemas.question.QuestionUpdateSchema import QuestionUpdateSchema
@@ -14,6 +17,37 @@ from src.app.schemas.question.response.MostSubjectResponse import (
 )
 from src.app.schemas.question.response.QuestionForm import QuestionCreateSchema
 from src.app.utils.storage import delete_file_from_supabase, upload_file_to_supabase
+
+
+def normalize_options(options: dict | None) -> dict | None:
+    """
+    Chuẩn hoá phương án về {"A": {"content", "image_url"}, ...}.
+    Frontend gửi lại câu hỏi trích xuất dạng camelCase ("imageUrl"), còn form
+    thêm thủ công lưu "image_url" -> thống nhất một định dạng khi lưu DB.
+    """
+    if not options:
+        return None
+    result = {}
+    for key, opt in options.items():
+        if isinstance(opt, dict):
+            result[key] = {
+                "content": opt.get("content") or "",
+                "image_url": opt.get("image_url") or opt.get("imageUrl"),
+            }
+        elif opt is not None:
+            result[key] = {"content": str(opt), "image_url": None}
+    return result or None
+
+
+def option_image_urls(options: dict | None) -> list[str]:
+    """Ảnh của các phương án (chấp nhận cả dữ liệu cũ lưu "imageUrl")."""
+    return [
+        url
+        for opt in (options or {}).values()
+        if isinstance(opt, dict)
+        for url in [opt.get("image_url") or opt.get("imageUrl")]
+        if url
+    ]
 
 
 class QuestionCRUD:
@@ -34,8 +68,16 @@ class QuestionCRUD:
                 query = query.where(Questions.topic.ilike(f"%{filters.topic}%"))
             if filters.level is not None:
                 query = query.where(Questions.level == filters.level)
-            if filters.question_type is not None:
-                query = query.where(Questions.question_type == filters.question_type)
+            if filters.question_type:
+                if filters.question_type == "passage":
+                    query = query.where(Questions.is_passage.is_(True))
+                else:
+                    q_type = resolve_question_type(filters.question_type)
+                    query = query.where(
+                        Questions.question_type == (q_type or filters.question_type)
+                    )
+            if filters.is_passage is not None:
+                query = query.where(Questions.is_passage.is_(filters.is_passage))
             if filters.content is not None:
                 query = query.where(Questions.content.ilike(f"%{filters.content}%"))
             if filters.source_label is not None:
@@ -69,24 +111,30 @@ class QuestionCRUD:
             # 2. Xử lý đóng gói & upload ảnh cho các Option (A, B, C, D)
 
         if data.is_passage:
-            passage_data = {
-                field: value
-                for field, value in data.to_dict().items()
-                if field
-                not in {
-                    "is_passage",
-                    "option_A_content",
-                    "option_B_content",
-                    "option_C_content",
-                    "option_D_content",
-                }
-                and value is not None
-            }
-            if question_image_url is not None:
-                passage_data["image_url"] = question_image_url
-
-            db_question = Questions(**passage_data)
+            # Đoạn văn chung: không đáp án, không điểm, không phương án.
+            db_question = Questions(
+                subject=data.subject,
+                content=data.content,
+                question_type=resolve_question_type(data.question_type)
+                or data.question_type,
+                source_label=data.source_label,
+                topic=data.topic,
+                level=data.level,
+                image_url=question_image_url,
+                is_passage=True,
+                options=None,
+                correct_answer="",
+                score_weight=0,
+            )
             db.add(db_question)
+            await db.flush()
+            child_ids = [UUID(cid) for cid in (data.child_ids or []) if cid]
+            if child_ids:
+                await db.execute(
+                    update(Questions)
+                    .where(Questions.id.in_(child_ids), Questions.is_passage.is_(False))
+                    .values(parent_id=db_question.id)
+                )
             await db.commit()
             await db.refresh(db_question)
             return db_question
@@ -125,12 +173,14 @@ class QuestionCRUD:
             source_label=data.source_label,
             score_weight=data.score_weight,
             level=data.level,
-            question_type=data.question_type,
-            correct_answer=data.correct_answer,
+            question_type=resolve_question_type(data.question_type)
+            or data.question_type,
+            correct_answer=data.correct_answer or "",
             topic=data.topic,
             explanation=data.explanation,
             image_url=question_image_url,
             options=options_data,
+            parent_id=UUID(data.parent_id) if data.parent_id else None,
         )
         db.add(db_question)
         await db.commit()
@@ -161,83 +211,98 @@ class QuestionCRUD:
 
     async def add_multiple_questions_crud(
         self, db: AsyncSession, question_data: list[dict]
-    ):
-        passage_questions = []
-        temp_id_to_db_id = {}
+    ) -> list[str]:
+        """
+        Lưu danh sách câu hỏi trích xuất (gồm cả đoạn văn chung) trong 1 transaction.
+        Trả về id theo ĐÚNG thứ tự đầu vào để dùng làm thứ tự câu trong đề.
+        """
+        rows: list[Questions] = []
+        temp_id_to_row: dict[str, Questions] = {}
 
-        # Passage phải được insert trước để câu hỏi con có thể tham chiếu UUID thật.
+        # Tạo object cho tất cả trước, gán id ngay (không cần flush) để câu con
+        # tham chiếu được đoạn văn cha.
         for q_data in question_data:
-            if not q_data.get("is_passage"):
-                continue
-            db_question = Questions(
+            is_passage = bool(q_data.get("is_passage"))
+            q_type = q_data.get("question_type") or "Trắc nghiệm"
+            row = Questions(
+                id=uuid4(),
                 subject=q_data["subject"],
                 content=q_data["content"],
                 level=q_data.get("level"),
-                question_type=q_data.get("question_type", "Trắc nghiệm"),
-                correct_answer=q_data.get("correct_answer", ""),
-                options=None,
+                question_type=resolve_question_type(q_type) or q_type,
+                is_passage=is_passage,
+                correct_answer="" if is_passage else (q_data.get("correct_answer") or ""),
+                options=None if is_passage else normalize_options(q_data.get("options")),
                 image_url=q_data.get("image_url"),
-                score_weight=q_data.get("score_weight", 0),
-                explanation=q_data.get("explanation", ""),
+                score_weight=0 if is_passage else q_data.get("score_weight", 0.25),
+                explanation=q_data.get("explanation") or None,
                 source_label=q_data.get("source_label"),
                 topic=q_data.get("topic"),
             )
-            passage_questions.append(db_question)
+            rows.append(row)
+            if is_passage and q_data.get("temp_id"):
+                temp_id_to_row[str(q_data["temp_id"])] = row
 
-        if passage_questions:
-            db.add_all(passage_questions)
-            await db.flush()
-
-        passage_index = 0
-        for q_data in question_data:
-            if not q_data.get("is_passage"):
-                continue
-            temp_id = q_data.get("temp_id")
-            if temp_id:
-                temp_id_to_db_id[temp_id] = passage_questions[passage_index].id
-            passage_index += 1
-
-        question_rows = []
-        for q_data in question_data:
-            if q_data.get("is_passage"):
+        for q_data, row in zip(question_data, rows, strict=True):
+            if row.is_passage:
                 continue
             temp_parent_id = q_data.get("temp_parent_id")
-            parent_id = q_data.get("parent_id")
             if temp_parent_id:
-                parent_id = temp_id_to_db_id.get(temp_parent_id)
-            if temp_parent_id and parent_id is None:
-                raise ValueError(f"Không tìm thấy passage cha: {temp_parent_id}")
+                parent = temp_id_to_row.get(str(temp_parent_id))
+                if parent is None:
+                    raise CustomAPIException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        code="BAD_REQUEST",
+                        message=f"Không tìm thấy đoạn văn cha của câu {q_data.get('source_label') or ''}",
+                    )
+                row.parent_id = parent.id
+            elif q_data.get("parent_id"):
+                row.parent_id = UUID(str(q_data["parent_id"]))
 
-            db_question = Questions(
-                subject=q_data["subject"],
-                content=q_data["content"],
-                level=q_data.get("level"),
-                question_type=q_data.get("question_type", "Trắc nghiệm"),
-                correct_answer=q_data.get("correct_answer", ""),
-                options=q_data.get("options"),
-                image_url=q_data.get("image_url"),
-                score_weight=q_data.get("score_weight", 0.25),
-                explanation=q_data.get("explanation", ""),
-                source_label=q_data.get("source_label"),
-                topic=q_data.get("topic"),
-                parent_id=parent_id,
-            )
-            question_rows.append(db_question)
+        if not rows:
+            return []
 
-        if question_rows:
-            db.add_all(question_rows)
-        if passage_questions or question_rows:
-            await db.commit()
+        # Đoạn văn cha phải được insert trước câu con (ràng buộc FK parent_id).
+        db.add_all([r for r in rows if r.is_passage])
+        await db.flush()
+        db.add_all([r for r in rows if not r.is_passage])
+        await db.commit()
 
-        all_ids = [str(q.id) for q in passage_questions] + [str(q.id) for q in question_rows]
-        return all_ids
+        return [str(r.id) for r in rows]
 
     async def check_exist_question_by_id_crud(self, db: AsyncSession, id: UUID):
         stmt = select(exists().where(Questions.id == id))
         result = await db.scalar(stmt)
         return result
 
-    async def delete_question_by_id(self, db: AsyncSession, id: UUID):
+    async def get_question_with_children(self, db: AsyncSession, id: UUID) -> list[Questions]:
+        """Câu hỏi + các câu con (nếu là đoạn văn chung)."""
+        result = await db.execute(
+            select(Questions).where((Questions.id == id) | (Questions.parent_id == id))
+        )
+        return list(result.scalars().all())
+
+    async def get_exams_using_questions(
+        self, db: AsyncSession, question_ids: list[UUID]
+    ) -> list[tuple[str, str | None]]:
+        """Các đề thi (title, source_label câu hỏi) đang dùng ít nhất 1 câu trong danh sách."""
+        if not question_ids:
+            return []
+        result = await db.execute(
+            select(Exam.title, Questions.source_label)
+            .join(QuestionExam, QuestionExam.exam_id == Exam.id)
+            .join(Questions, Questions.id == QuestionExam.question_id)
+            .where(QuestionExam.question_id.in_(question_ids))
+            .order_by(Exam.title)
+        )
+        return [(row[0], row[1]) for row in result.all()]
+
+    async def delete_question_by_id(self, db: AsyncSession, id: UUID) -> None:
+        """
+        Xoá câu hỏi. Nếu là đoạn văn chung thì DB xoá luôn các câu con
+        (ON DELETE CASCADE). Câu đang nằm trong đề thi phải được kiểm tra ở
+        tầng service trước; DB cũng chặn bằng ON DELETE RESTRICT.
+        """
         await db.execute(delete(Questions).where(Questions.id == id))
         await db.commit()
 
@@ -272,10 +337,15 @@ class QuestionCRUD:
         is_passage_update = update_data.pop("is_passage", None)
 
         if is_passage_update is True:
+            db_question.is_passage = True
             db_question.options = None
             db_question.parent_id = None
-            update_data.pop("parent_id", None)
+            db_question.correct_answer = ""
+            db_question.score_weight = 0
+            for field in ("parent_id", "correct_answer", "score_weight"):
+                update_data.pop(field, None)
         elif is_passage_update is False:
+            db_question.is_passage = False
             existing_options = db_question.options or {}
             option_contents = {
                 "A": data.option_A_content,
@@ -324,6 +394,10 @@ class QuestionCRUD:
         if "parent_id" in update_data:
             parent_id = update_data["parent_id"]
             update_data["parent_id"] = UUID(parent_id) if parent_id else None
+
+        if update_data.get("question_type"):
+            q_type = update_data["question_type"]
+            update_data["question_type"] = resolve_question_type(q_type) or q_type
 
         for field, value in update_data.items():
             setattr(db_question, field, value)

@@ -4,11 +4,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from src.app.services.ai_agents import prompts
 from src.app.services.ai_agents.chains import (
     run_chain_1_router,
     run_chain_2_parser,
 )
-from src.app.services.ai_agents import prompts
+from src.app.services.ai_agents.normalize import normalize_section_questions
 
 logger = logging.getLogger("fastapi_logger")
 
@@ -116,14 +117,16 @@ async def extract_exam_from_text(raw_text: str) -> tuple[dict[str, Any], list[di
 
     logger.info(f">>> Chain 2: Parser cho môn {exam_meta.get('subject')}...")
     all_questions: list[dict[str, Any]] = []
-    for sec in sections:
-        content_preview = sec.get("raw_content", "")[:100]
+    for sec_idx, sec in enumerate(sections, start=1):
         logger.info(f"    Section '{sec.get('section_name')}' ({sec.get('question_type')}): {len(sec.get('raw_content', ''))} chars")
-        sec_questions = await run_chain_2_parser(sec, exam_meta)
-        if isinstance(sec_questions, list):
-            logger.info(f"    -> Trích xuất được {len(sec_questions)} câu hỏi")
-            _log_training_sample(sec, exam_meta, sec_questions)
-            all_questions.extend(sec_questions)
+        raw_questions = await run_chain_2_parser(sec, exam_meta)
+        sec_questions = normalize_section_questions(raw_questions, sec, sec_idx)
+        n_passages = sum(1 for q in sec_questions if q.get("is_passage"))
+        logger.info(
+            f"    -> Trích xuất được {len(sec_questions) - n_passages} câu hỏi, {n_passages} đoạn văn chung"
+        )
+        _log_training_sample(sec, exam_meta, sec_questions)
+        all_questions.extend(sec_questions)
 
     logger.info(f">>> Trích xuất xong: {len(all_questions)} câu hỏi.")
     return exam_meta, all_questions

@@ -11,7 +11,7 @@ const SUBJECTS_IN_EXAM = {
 const QUESTION_TYPES = {
   MULTIPLE_CHOICE: 'Trắc nghiệm',
   TRUE_FALSE: 'Đúng/Sai',
-  SHORT_ANSWER: 'Tự luận',
+  SHORT_ANSWER: 'Trả lời ngắn',
   PASSAGE: 'Đọc hiểu',
 };
 

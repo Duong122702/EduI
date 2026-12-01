@@ -8,14 +8,16 @@ from src.app.core.database import Base
 
 
 class QuestionExam(Base):
-    __tablename__ = "question_exam"
+    # Tên bảng thật trong DB (trước đây model trỏ nhầm tới "question_exam" không tồn tại).
+    __tablename__ = "exam_questions"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     question_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("questions.id", ondelete="CASCADE"),
+        # Câu hỏi đang nằm trong đề thì không được xoá (DB chặn bằng RESTRICT).
+        ForeignKey("questions.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )

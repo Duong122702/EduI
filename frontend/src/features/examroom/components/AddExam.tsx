@@ -27,7 +27,7 @@ import { SubjectCombobox } from './SubjectCombobox';
 import { useAddExam } from '@/hooks/Exam/useAddExam';
 import { useExtractPdf } from '@/hooks/Exam/useExtractPdf';
 import type { ExtractedQuestion } from '@/api/exam/extractExamPdf.api';
-import { EditableQuestionCard } from '@/components/ui/EditableQuestionCard';
+import { ExtractedQuestionList } from '@/components/shared/ExtractedQuestionList';
 
 interface AddExamProps {
   isOpen: boolean;
@@ -90,23 +90,6 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
         form.reset();
         setExtractedQuestions([]);
       },
-    });
-  };
-
-  const handleQuestionEdit = (visibleIdx: number, updated: ExtractedQuestion) => {
-    setExtractedQuestions((prev) => {
-      let count = 0;
-      for (let i = 0; i < prev.length; i++) {
-        if (!prev[i].isPassage) {
-          if (count === visibleIdx) {
-            const next = [...prev];
-            next[i] = updated;
-            return next;
-          }
-          count++;
-        }
-      }
-      return prev;
     });
   };
 
@@ -280,15 +263,11 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
                       Tự động
                     </span>
                   </div>
-                  <div className="mt-3 max-h-[600px] space-y-3 overflow-y-auto rounded-xl border border-slate-200 p-3">
-                    {actualQuestions.map((q, idx) => (
-                      <EditableQuestionCard
-                        key={q.tempId || idx}
-                        question={q}
-                        index={idx}
-                        onSave={(updated) => handleQuestionEdit(idx, updated)}
-                      />
-                    ))}
+                  <div className="mt-3 max-h-[600px] overflow-y-auto rounded-xl border border-slate-200 p-3">
+                    <ExtractedQuestionList
+                      questions={extractedQuestions}
+                      onChange={setExtractedQuestions}
+                    />
                   </div>
                 </div>
               ) : (

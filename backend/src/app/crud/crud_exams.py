@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app.model.exam_rooms import ExamRoom
 from src.app.model.exams import Exam
 from src.app.model.question_exams import QuestionExam
+from src.app.model.questions import Questions
 from src.app.schemas.exam.create_exam_schema import CreateExamSchema
 from src.app.schemas.exam.exam_schema import ExamSchemaFilter
 from src.app.schemas.exam.response.exam_response import DataResponse
@@ -54,9 +55,13 @@ class ExamCRUD:
 
         # 7. Gắn mảng room_codes vào object Exam
         exams_list = []
+        question_counts = await self.count_questions_by_exam(
+            db, [exam_obj.id for exam_obj, _ in rows]
+        )
         for exam_obj, room_codes in rows:
             # Bạn gán thêm thuộc tính động này để Pydantic schema có thể đọc được
             exam_obj.room_codes = room_codes
+            exam_obj.question_count = question_counts.get(exam_obj.id, 0)
             exams_list.append(exam_obj)
 
         return exams_list, total
@@ -105,3 +110,51 @@ class ExamCRUD:
         )
         max_order_index = result.scalar()
         return max_order_index if max_order_index is not None else 0
+
+    async def count_questions_by_exam(
+        self, db: AsyncSession, exam_ids: list[UUID]
+    ) -> dict[UUID, int]:
+        """Số câu hỏi thật (không tính đoạn văn chung) của mỗi đề."""
+        if not exam_ids:
+            return {}
+        result = await db.execute(
+            select(QuestionExam.exam_id, func.count())
+            .join(Questions, Questions.id == QuestionExam.question_id)
+            .where(QuestionExam.exam_id.in_(exam_ids), Questions.is_passage.is_(False))
+            .group_by(QuestionExam.exam_id)
+        )
+        return dict(result.tuples().all())
+
+    async def get_exam_question_rows(
+        self, db: AsyncSession, exam_id: UUID
+    ) -> list[tuple[QuestionExam, Questions]]:
+        """Các câu hỏi của đề kèm liên kết, theo đúng thứ tự trong đề."""
+        result = await db.execute(
+            select(QuestionExam, Questions)
+            .join(Questions, Questions.id == QuestionExam.question_id)
+            .where(QuestionExam.exam_id == exam_id)
+            .order_by(QuestionExam.order_index, QuestionExam.id)
+        )
+        return [(link, question) for link, question in result.all()]
+
+    async def get_room_codes_of_exam(self, db: AsyncSession, exam_id: UUID) -> list[str]:
+        result = await db.execute(select(ExamRoom.room_code).where(ExamRoom.exam_id == exam_id))
+        return list(result.scalars().all())
+
+    async def remove_links_and_reorder(
+        self,
+        db: AsyncSession,
+        exam_id: UUID,
+        remove_question_ids: set[UUID],
+        remaining: list[QuestionExam],
+    ) -> None:
+        """Gỡ các câu khỏi đề rồi đánh lại thứ tự 1..n cho các câu còn lại."""
+        await db.execute(
+            delete(QuestionExam).where(
+                QuestionExam.exam_id == exam_id,
+                QuestionExam.question_id.in_(remove_question_ids),
+            )
+        )
+        for index, link in enumerate(remaining, start=1):
+            link.order_index = index
+        await db.commit()

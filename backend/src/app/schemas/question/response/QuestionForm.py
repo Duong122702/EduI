@@ -18,6 +18,9 @@ class QuestionCreateSchema:
     is_passage: bool = Form(
         False, description="Câu hỏi có phải là câu hỏi dạng passage hay không"
     )
+    child_ids: list[str] | None = Form(
+        None, description="Đoạn văn chung: id các câu con gắn vào đoạn văn này"
+    )
 
     option_A_content: str | None = Form(None, description="Nội dung đáp án A")
     option_B_content: str | None = Form(None, description="Nội dung đáp án B")

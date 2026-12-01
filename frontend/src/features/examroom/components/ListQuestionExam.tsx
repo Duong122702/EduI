@@ -109,7 +109,7 @@ export const ListQuestionExam = ({
     const { isLimitReached, maxLimit } = checkLimit(type, questions, subject);
     // LỌC RENDER: Chỉ render các câu hỏi KHÔNG PHẢI LÀ CÂU CON (không có parent_id)
     const displayQuestions =
-      type === 'passage' ? questions : questions?.filter((q) => !q.parent_id);
+      type === 'passage' ? questions : questions?.filter((q) => !q.parentId);
     return (
       <div className="mb-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {/* Header của từng Section */}
@@ -182,7 +182,7 @@ export const ListQuestionExam = ({
                         ...(trueFalseQuestions || []),
                         ...(shortAnswerQuestions || []),
                       ]
-                        .filter((childQ) => childQ.parent_id === question.id)
+                        .filter((childQ) => childQ.parentId === question.id)
                         .map((childQ, childIndex) => {
                           let childType = 'multiple-choice';
                           if (

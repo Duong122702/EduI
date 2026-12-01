@@ -46,7 +46,7 @@ const defaultFormValues: QuestionFormAddValue = {
     D: { content: '', image_file: null },
   },
   isPassage: false,
-  parent_ids: [],
+  child_ids: [],
 };
 
 function AddQuestionSheet({
@@ -74,10 +74,12 @@ function AddQuestionSheet({
           level: editData.level || 'Nhận biết',
           questionType: editData.questionType || 'Trắc nghiệm',
           content: editData.content || '',
-          correct_answer: editData.correct_answer || '',
+          correct_answer: editData.correctAnswer || '',
           explanation: editData.explanation || '',
           sourceLabel: editData.sourceLabel || '',
-          scoreWeight: editData.score_weight || 0.25,
+          scoreWeight: editData.scoreWeight ?? 0.25,
+          isPassage: !!editData.isPassage,
+          child_ids: [],
           question_image_file: null, // Ảnh cũ giữ nguyên trên backend nếu không chọn file mới
           options: {
             A: {
@@ -172,6 +174,8 @@ function AddQuestionSheet({
           onSubmit={onSubmit}
           options={options}
           questions={questions}
+          isEdit={!!editData}
+          open={open}
         />
         {/* Footer chứa nút thao tác */}
         <SheetFooter className="flex gap-2 border-t pt-4">

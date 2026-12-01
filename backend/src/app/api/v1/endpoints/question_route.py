@@ -5,12 +5,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app.api.deps import get_current_teacher
+from src.app.constant.subject_rules import resolve_subject
 from src.app.core.database import get_db
 from src.app.core.exceptions import CustomAPIException
+from src.app.crud.crud_questions import QuestionCRUD
 from src.app.model.user import User
 from src.app.schemas.exam.response.extraction_response import ExtractionResponse
 from src.app.schemas.question.QuestionSchema import QuestionFilterParams
-from src.app.schemas.question.QuestionUpdateSchema import QuestionUpdateSchema
+from src.app.schemas.question.QuestionUpdateSchema import QuestionUpdateForm
 from src.app.schemas.question.response.MostSubjectResponse import (
     MostSubjectResponse,
 )
@@ -144,25 +146,22 @@ async def confirm_import_questions_route(
     body: ConfirmImportBody,
 ):
     cached = await extraction_service.get_extraction(body.extraction_id)
+    subject = cached.exam_metadata.subject
 
-    if body.questions is not None:
-        subject = cached.exam_metadata.subject
-        questions_dicts = []
-        for q in body.questions:
-            d = q.model_dump(by_alias=False)
-            if not d.get("subject"):
-                d["subject"] = subject
-            questions_dicts.append(d)
-    else:
-        questions_dicts = [q.model_dump(by_alias=False) for q in cached.questions]
-
-    from src.app.crud.crud_questions import QuestionCRUD
+    source = body.questions if body.questions is not None else cached.questions
+    questions_dicts = [q.model_dump(by_alias=False) for q in source]
+    for d in questions_dicts:
+        resolved = resolve_subject(d.get("subject") or subject)
+        d["subject"] = resolved.value if resolved else (d.get("subject") or subject)
 
     inserted_ids = await QuestionCRUD().add_multiple_questions_crud(db, questions_dicts)
     await extraction_service.delete_extraction(body.extraction_id)
-    return APIResponse(
-        message=f"Import thành công {len(inserted_ids)}/{len(questions_dicts)} câu hỏi."
-    )
+    n_questions = sum(1 for d in questions_dicts if not d.get("is_passage"))
+    n_passages = len(questions_dicts) - n_questions
+    message = f"Import thành công {n_questions} câu hỏi"
+    if n_passages:
+        message += f" và {n_passages} đoạn văn chung"
+    return APIResponse(message=f"{message} ({len(inserted_ids)} bản ghi).")
 
 
 @router.delete("/{id}", response_model=APIResponse, status_code=status.HTTP_200_OK)
@@ -171,8 +170,11 @@ async def delete_question_route(
     db: Annotated[AsyncSession, Depends(get_db)],
     id: str,
 ):
-    await question_service.delete_question(db, id)
-    return APIResponse(message="Xóa thành công câu hỏi")
+    removed_children = await question_service.delete_question(db, id)
+    message = "Xóa thành công câu hỏi"
+    if removed_children:
+        message = f"Đã xóa đoạn văn chung và {removed_children} câu con"
+    return APIResponse(message=message)
 
 
 @router.put("/{question_id}")
@@ -180,7 +182,7 @@ async def update_question_route(
     question_id: str,
     teacher: Annotated[User, Depends(get_current_teacher)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    data: Annotated[QuestionUpdateSchema, Depends()],
+    form: Annotated[QuestionUpdateForm, Depends()],
     question_image: UploadFile | None = None,
     option_A_image: UploadFile | None = None,
     option_B_image: UploadFile | None = None,
@@ -197,7 +199,7 @@ async def update_question_route(
     await question_service.update_question(
         db=db,
         id=question_id,
-        data=data,
+        data=form.to_schema(),
         question_image=question_image,
         option_images=option_images,
     )

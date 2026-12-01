@@ -23,15 +23,20 @@ export const IsPassageField = <T extends FieldValues>({
       render={({ field }) => (
         <FormItem className="bg-muted/20 flex flex-row items-center space-y-0 space-x-3 rounded-md border p-4 shadow-sm">
           <FormControl>
+            {/* Radix Checkbox phát sự kiện qua onCheckedChange, không phải onChange */}
             <Checkbox
               checked={!!field.value}
-              onChange={field.onChange}
-            ></Checkbox>
+              onCheckedChange={(checked) => field.onChange(checked === true)}
+            />
           </FormControl>
           <div className="space-y-1 leading-none">
             <FormLabel className="cursor-pointer">
-              Đây là câu hỏi chùm (Passage)
+              Đây là đoạn văn chung cho nhiều câu (câu hỏi chùm)
             </FormLabel>
+            <p className="text-muted-foreground text-xs">
+              Chỉ chứa nội dung/hình ảnh dùng chung, không có đáp án và không
+              tính điểm.
+            </p>
           </div>
         </FormItem>
       )}

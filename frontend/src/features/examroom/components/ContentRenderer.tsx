@@ -1,9 +1,10 @@
 import { BlockMath, InlineMath } from 'react-katex';
+import { MixedContent } from '@/components/ui/MixedContent';
 interface ContentRendererProps {
   content: string;
   block?: boolean;
   className?: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
 }
 
 export const ContentRenderer = ({
@@ -14,6 +15,12 @@ export const ContentRenderer = ({
 }: ContentRendererProps) => {
   if (!content && !imageUrl) return null;
   const renderParsedContent = (text: string) => {
+    // Nội dung trích xuất từ PDF là văn bản thường xen công thức $...$
+    // (khác nội dung nhập bằng MathInput là LaTeX thuần) -> render dạng hỗn hợp.
+    if (text.includes('$')) {
+      return <MixedContent content={text} className="whitespace-pre-line" />;
+    }
+
     // 1. Kiểm tra nhanh: Nếu chuỗi KHÔNG chứa \text{...}
     // thì render toàn bộ là công thức như bình thường
     if (!text.includes('\\text{')) {
