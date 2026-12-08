@@ -3,13 +3,18 @@ import type { HeroCardProps } from '../../../types/HomeTypes/heroCardProps.type'
 
 function HeroCard({ name, className, title, description }: HeroCardProps) {
   return (
-    <div className="flex flex-col items-center px-4 pt-4 text-center md:pt-0">
-      <div className="text-primary mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
-        <CustomIcon name={name} className={className} />
+    <li className="flex gap-3">
+      <CustomIcon
+        name={name}
+        className={`text-primary-dark mt-0.5 shrink-0 ${className ?? ''}`}
+      />
+      <div>
+        <p className="text-ink font-semibold">{title}</p>
+        <p className="text-graphite/65 mt-1 text-sm leading-relaxed">
+          {description}
+        </p>
       </div>
-      <h3 className="mb-2 text-lg font-bold text-gray-900">{title}</h3>
-      <p className="text-sm leading-relaxed text-gray-500">{description}</p>
-    </div>
+    </li>
   );
 }
 

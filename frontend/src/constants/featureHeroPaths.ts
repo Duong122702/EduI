@@ -1,7 +1,7 @@
 import type { FeatureCardProps } from '../types/HomeTypes/featureCardProps.type';
 
 const classNameConst =
-  'text-primary h-7 w-7 transition-colors duration-300 group-hover:text-white';
+  'text-primary-dark h-5 w-5';
 
 export const featureHeroData: FeatureCardProps[] = [
   {
