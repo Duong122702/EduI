@@ -1,106 +1,201 @@
-import { Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Outlet } from 'react-router-dom';
+import { CustomIcon, type CustomIconName } from '../components/ui/CustomIcon';
 import Logo from '../components/ui/Logo';
-import { useAuthStore } from '../store/authStore';
-import { CustomIcon } from '../components/ui/CustomIcon';
+import { useAuthStore, type UserRole } from '../store/authStore';
 import NavItem from './components/NavItem';
 
-export const DashBoardLayout = () => {
-  const currentUser = useAuthStore((state) => state.user);
+interface NavEntry {
+  iconName: CustomIconName;
+  title: string;
+  to: string;
+  end?: boolean;
+}
+
+const NAV_BY_ROLE: Record<UserRole, NavEntry[]> = {
+  teacher: [
+    {
+      iconName: 'iconDashboard',
+      title: 'Tổng quan',
+      to: '/dashboard',
+      end: true,
+    },
+    {
+      iconName: 'iconDocument',
+      title: 'Đề thi & phòng thi',
+      to: '/dashboard/exams',
+    },
+    {
+      iconName: 'iconDatabase',
+      title: 'Ngân hàng câu hỏi',
+      to: '/dashboard/questions',
+    },
+    { iconName: 'iconGroup', title: 'Thí sinh', to: '/dashboard/students' },
+    {
+      iconName: 'iconUp',
+      title: 'Kết quả & phổ điểm',
+      to: '/dashboard/results',
+    },
+  ],
+  student: [
+    {
+      iconName: 'iconDashboard',
+      title: 'Tổng quan',
+      to: '/dashboard',
+      end: true,
+    },
+    { iconName: 'iconCalender', title: 'Lịch thi', to: '/dashboard/schedule' },
+    { iconName: 'iconWeight', title: 'Ôn luyện', to: '/dashboard/practice' },
+    {
+      iconName: 'iconClock',
+      title: 'Lịch sử & phổ điểm',
+      to: '/dashboard/history',
+    },
+  ],
+};
+
+const ROLE_LABEL: Record<UserRole, string> = {
+  teacher: 'Giáo viên',
+  student: 'Học sinh',
+};
+
+/** Tên tiếng Việt: lấy chữ cái đầu của tên gọi (từ cuối cùng). */
+function getInitial(name?: string) {
+  const lastWord = name?.trim().split(/\s+/).pop();
+  return lastWord ? lastWord.charAt(0).toUpperCase() : '?';
+}
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const user = useAuthStore((state) => state.user);
   const role = useAuthStore((state) => state.role);
   const logout = useAuthStore((state) => state.logout);
+  const navItems = NAV_BY_ROLE[role ?? 'student'];
+
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex w-full shrink-0 flex-col justify-between border-b border-slate-200 bg-white p-6 md:w-64 md:border-r md:border-b-0">
-        <div>
-          <div className="mb-8 flex items-center space-x-3">
-            <Logo />
-            <div>
-              <span className="text-[10px] font-bold tracking-wider text-teal-600 uppercase">
-                {role}
-              </span>
-            </div>
-          </div>
-          {role === 'teacher' ? (
-            <nav className="space-y-1.5">
-              <NavItem
-                iconName="iconDashboard"
-                title="Bảng điều khiển"
-                to="/dashboard"
-              />
-              <NavItem
-                iconName="iconDocument"
-                title="Quản lý đề thi & phòng"
-                to="/dashboard/exams"
-              />
-              <NavItem
-                iconName="iconDatabase"
-                title="Ngân hàng câu hỏi"
-                to="/dashboard/questions"
-              />
-              <NavItem
-                iconName="iconGroup"
-                title="Danh sách thí sinh"
-                to="/dashboard/students"
-              />
-              <NavItem
-                iconName="iconUp"
-                title="Kết quả & phổ điểm"
-                to="/dashboard/results"
-              />
-            </nav>
-          ) : (
-            /* Hiển thị cho các role khác (VD: STUDENT hoặc ADMIN) */
-            <nav className="space-y-1.5">
-              <NavItem
-                iconName="iconDashboard"
-                title="Bảng điều khiển"
-                to="/dashboard"
-              />
-              <NavItem
-                iconName="iconCalender"
-                title="Lịch thi lớp học"
-                to="/dashboard/schedule"
-              />
-              <NavItem
-                iconName="iconWeight"
-                title="Ngân hàng & ôn luyện"
-                to="/dashboard/practice"
-              />
-              <NavItem
-                iconName="iconClock"
-                title="Lịch sử & Phổ điểm"
-                to="/dashboard/history"
-              />
-            </nav>
-          )}
+    <div className="flex h-full flex-col">
+      <div className="flex h-16 shrink-0 items-center px-5">
+        <Link
+          to="/dashboard"
+          onClick={onNavigate}
+          aria-label="ExamEdu, về trang tổng quan"
+          className="text-ink focus-visible:ring-primary-dark/40 rounded-md outline-none focus-visible:ring-2"
+        >
+          <Logo as="span" />
+        </Link>
+      </div>
+
+      <nav
+        aria-label="Điều hướng dashboard"
+        className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+      >
+        {navItems.map((item) => (
+          <NavItem
+            key={item.to}
+            iconName={item.iconName}
+            title={item.title}
+            to={item.to}
+            end={item.end}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </nav>
+
+      <div className="border-ink/15 mx-3 mb-3 flex items-center gap-3 border-t border-dashed px-2 pt-4 pb-1">
+        <span
+          aria-hidden="true"
+          className="bg-ink flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+        >
+          {getInitial(user?.name)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-ink truncate text-sm font-semibold">
+            {user?.name ?? 'Người dùng'}
+          </p>
+          <p className="text-graphite/60 truncate text-xs" title={user?.email}>
+            {role ? ROLE_LABEL[role] : ''}
+            {user?.email ? `, ${user.email}` : ''}
+          </p>
         </div>
-        <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-6">
-          <div className="flex items-center space-x-3">
-            <img
-              src=""
-              alt={currentUser?.name}
-              className="h-10 w-10 rounded-full border border-teal-200 object-cover"
-            />
-            <div>
-              <p className="text-xs font-bold text-slate-900">
-                {currentUser?.name}
-              </p>
-              <p className="text-[10px] text-slate-400">
-                ID: {currentUser?.id}
-              </p>
-            </div>
-          </div>
-          <button
-            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-50 hover:text-red-500"
-            title="Đăng xuất"
-            onClick={logout}
-          >
-            <CustomIcon name="iconLogout" className="h-6 w-6" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={logout}
+          aria-label="Đăng xuất"
+          title="Đăng xuất"
+          className="text-graphite/50 hover:text-pen focus-visible:ring-primary-dark/40 shrink-0 rounded-lg p-2 transition-colors outline-none hover:bg-white focus-visible:ring-2"
+        >
+          <CustomIcon name="iconLogout" className="h-5 w-5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export const DashBoardLayout = () => {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const closeMenu = () => setIsMenuOpen(false);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMenuOpen]);
+
+  return (
+    <div className="font-display text-graphite min-h-screen bg-white antialiased md:flex">
+      {/* Desktop: sidebar cố định */}
+      <aside className="bg-sheet border-ink/10 sticky top-0 hidden h-screen w-64 shrink-0 border-r md:block">
+        <SidebarContent />
       </aside>
-      <main className="relative w-full flex-1 p-6 md:p-10">
-        <Outlet />
+
+      {/* Mobile: thanh trên cùng + ngăn kéo */}
+      <div className="border-ink/10 sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-white/90 px-2 backdrop-blur-md md:hidden">
+        <button
+          type="button"
+          onClick={() => setIsMenuOpen(true)}
+          aria-label="Mở menu"
+          aria-expanded={isMenuOpen}
+          aria-controls="dashboard-drawer"
+          className="text-ink hover:bg-sheet focus-visible:ring-primary-dark/40 rounded-lg p-2 outline-none focus-visible:ring-2"
+        >
+          <CustomIcon name="iconBurger" size="lg" />
+        </button>
+        <Link to="/dashboard" className="text-ink">
+          <Logo as="span" />
+        </Link>
+      </div>
+
+      <div
+        className={`fixed inset-0 z-40 bg-black/30 transition-opacity duration-200 motion-reduce:transition-none md:hidden ${
+          isMenuOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        onClick={closeMenu}
+        aria-hidden="true"
+      />
+      <aside
+        id="dashboard-drawer"
+        inert={!isMenuOpen}
+        className={`bg-sheet fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none md:hidden ${
+          isMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={closeMenu}
+          aria-label="Đóng menu"
+          className="text-graphite/60 hover:text-ink focus-visible:ring-primary-dark/40 absolute top-3.5 right-3 rounded-lg p-1.5 outline-none hover:bg-white focus-visible:ring-2"
+        >
+          <CustomIcon name="iconClose" size="md" />
+        </button>
+        <SidebarContent onNavigate={closeMenu} />
+      </aside>
+
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto w-full max-w-7xl p-2 md:p-4">
+          <Outlet />
+        </div>
       </main>
     </div>
   );
