@@ -1,11 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import '@fontsource/be-vietnam-pro/400.css';
-import '@fontsource/be-vietnam-pro/500.css';
-import '@fontsource/be-vietnam-pro/600.css';
-import '@fontsource/be-vietnam-pro/700.css';
-import '@fontsource/be-vietnam-pro/700-italic.css';
-import '@fontsource/be-vietnam-pro/800.css';
 import { Button } from '../../components/ui/Button';
 import { CustomIcon } from '../../components/ui/CustomIcon';
 import FlexibleTabs from '../../components/ui/FlexibleTabs';

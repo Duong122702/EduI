@@ -1,13 +1,5 @@
-import { useState } from 'react';
-import { Button } from '../../../components/ui/Button';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { CustomIcon } from '../../../components/ui/CustomIcon';
-import { Input } from '../../../components/ui/Input';
-import type { LoginProps } from '../../../types/AuthTypes/login.type';
-import { loginSchema, type UserFormLoginValues } from '../schemas/login.schema';
-import { useLogin } from '../../../hooks/Auth/useLogin';
 import { useForm } from 'react-hook-form';
-import { handleServerFormErrors } from '../../../utils/handleServerFormErrors';
 import {
   Form,
   FormControl,
@@ -16,9 +8,19 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { Button } from '../../../components/ui/Button';
+import { useLogin } from '../../../hooks/Auth/useLogin';
+import type { LoginProps } from '../../../types/AuthTypes/login.type';
+import { handleServerFormErrors } from '../../../utils/handleServerFormErrors';
+import { loginSchema, type UserFormLoginValues } from '../schemas/login.schema';
+import { AuthAlert, AuthInput } from './AuthInput';
+import {
+  authCheckboxClass,
+  authLabelClass,
+  authSubmitClass,
+} from './authStyles';
 
 function Login({ currentTab }: LoginProps) {
-  const [showPassword, setShowPassword] = useState(false);
   const { mutate: login, isPending, error, isError } = useLogin();
 
   const form = useForm<UserFormLoginValues>({
@@ -26,9 +28,10 @@ function Login({ currentTab }: LoginProps) {
     defaultValues: {
       email: '',
       password: '',
-      acceptTerms: false, //rememberME
+      acceptTerms: false, // ghi nhớ đăng nhập
     },
   });
+
   const onSubmit = (data: UserFormLoginValues) => {
     login(
       {
@@ -49,113 +52,83 @@ function Login({ currentTab }: LoginProps) {
   if (currentTab !== 'login') return null;
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="mt-8 space-y-2">
-        {isError && (
-          <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600">
-            {error.message}
-          </div>
-        )}
-        {/* Email field */}
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-5"
+        noValidate
+      >
+        {isError && <AuthAlert>{error.message}</AuthAlert>}
+
         <FormField
           control={form.control}
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-xs leading-relaxed font-bold text-gray-500 uppercase">
-                Email hệ thống
-              </FormLabel>
+              <FormLabel className={authLabelClass}>Email</FormLabel>
               <FormControl>
-                <div className="relative mt-2">
-                  <CustomIcon
-                    name="badgeLetter"
-                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"
-                  />
-                  <Input
-                    type="email"
-                    {...field}
-                    className="h-11 rounded-xl bg-white px-10"
-                    placeholder="student@example.com"
-                  />
-                </div>
+                <AuthInput
+                  icon="badgeLetter"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="ban@truonghoc.edu.vn"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        {/* password field */}
+
         <FormField
           control={form.control}
           name="password"
           render={({ field }) => (
             <FormItem>
               <div className="flex items-center justify-between">
-                <FormLabel className="text-xs leading-relaxed font-bold text-gray-500 uppercase">
-                  Mật khẩu
-                </FormLabel>
+                <FormLabel className={authLabelClass}>Mật khẩu</FormLabel>
                 <a
                   href="#"
-                  className="text-xs font-semibold text-amber-500 hover:text-amber-600"
+                  className="text-primary-dark hover:text-ink focus-visible:ring-primary-dark/40 rounded-sm text-sm font-medium outline-none focus-visible:ring-2"
                 >
-                  Quên mật khẩu
+                  Quên mật khẩu?
                 </a>
               </div>
               <FormControl>
-                <div className="relative mt-2">
-                  <CustomIcon
-                    name="iconLock"
-                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"
-                  />
-                  <Input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    className="h-11 items-center rounded-xl bg-white px-10"
-                    {...field}
-                  />
-                  <div
-                    className="absolute top-1/2 right-4 -translate-y-1/2 cursor-pointer"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    <CustomIcon
-                      name="iconEyes"
-                      className={`hover:text-primary ${
-                        showPassword ? 'text-primary' : 'text-gray-400'
-                      }`}
-                    />
-                  </div>
-                </div>
+                <AuthInput
+                  icon="iconLock"
+                  revealable
+                  autoComplete="current-password"
+                  placeholder="Ít nhất 8 ký tự"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        {/* term field */}
+
         <FormField
           control={form.control}
           name="acceptTerms"
           render={({ field }) => (
-            <FormItem className="mt-2 flex flex-row items-start space-y-0 space-x-2">
+            <FormItem className="flex flex-row items-start gap-2.5 space-y-0">
               <FormControl>
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 cursor-pointer"
+                  className={authCheckboxClass}
                   checked={field.value}
                   onChange={field.onChange}
                 />
               </FormControl>
-              <FormLabel className="cursor-pointer text-xs font-normal text-gray-800">
-                Duy trì đăng nhập trong 30 ngày
+              <FormLabel className="text-graphite/80 cursor-pointer text-sm font-normal">
+                Ghi nhớ đăng nhập trong 30 ngày
               </FormLabel>
-              <FormMessage />
             </FormItem>
           )}
         />
-        <Button
-          variant={'dark'}
-          className="mt-2 w-full cursor-pointer gap-2 rounded-2xl py-3 font-semibold shadow-xl"
-          disabled={isPending}
-        >
-          {isPending ? 'Đang xử lý' : 'Đăng nhập ngay'}
-          <CustomIcon name="arrowRight" />
+
+        <Button type="submit" className={authSubmitClass} disabled={isPending}>
+          {isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </Button>
       </form>
     </Form>

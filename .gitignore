@@ -1,1 +1,4 @@
 .env
+
+# Ảnh chụp và log của Playwright MCP khi kiểm tra giao diện
+.playwright-mcp/

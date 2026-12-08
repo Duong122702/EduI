@@ -1,70 +1,125 @@
 import { useState } from 'react';
-import { CustomIcon } from '../../components/ui/CustomIcon';
-import FlexibleTabs from '../../components/ui/FlexibleTabs';
+import { Link } from 'react-router-dom';
 import Logo from '../../components/ui/Logo';
-
 import Login from '../../features/auth/components/Login';
 import Register from '../../features/auth/components/Register';
+import ChalkboardIllustration from '../../features/auth/components/ChalkboardIllustration';
+
+type AuthTab = 'login' | 'regis';
+
+const TABS: { id: AuthTab; label: string }[] = [
+  { id: 'login', label: 'Đăng nhập' },
+  { id: 'regis', label: 'Đăng ký' },
+];
+
+const COPY: Record<AuthTab, { title: string; subtitle: string }> = {
+  login: {
+    title: 'Đăng nhập',
+    subtitle: 'Dùng email và mật khẩu bạn đã đăng ký.',
+  },
+  regis: {
+    title: 'Tạo tài khoản',
+    subtitle: 'Miễn phí cho cả giáo viên và học sinh.',
+  },
+};
 
 function Auth() {
-  const [currentTab, setCurrentTab] = useState<string>('login');
-
-  const handleTabChange = (id: string) => {
-    setCurrentTab(id);
-  };
+  const [currentTab, setCurrentTab] = useState<AuthTab>('login');
+  const copy = COPY[currentTab];
 
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <div className="m-0 grid min-h-175 w-full max-w-6xl grid-cols-1 overflow-hidden bg-white shadow-xl md:m-6 md:grid-cols-12 md:rounded-3xl">
-        <div className="hidden flex-col justify-between overflow-hidden bg-linear-to-tr from-teal-950 via-teal-900 to-teal-700 p-12 text-white md:col-span-5 md:flex">
-          <div className="flex items-center space-x-3">
-            <Logo />
-          </div>
-          <div className="mb-12 space-y-6">
-            <span className="inline-block rounded-full border border-teal-300 bg-teal-500 px-3 py-1.5 text-xs font-semibold tracking-wider text-white uppercase">
-              Nền tảng bảo mật hàng đầu
-            </span>
-            <h1 className="text-3xl leading-tight font-extrabold tracking-tight uppercase lg:text-4xl">
-              "From Assessment to Excellence"
-            </h1>
-            <p className="max-w-sm text-sm leading-relaxed text-gray-400">
-              Trải nghiệm phòng thi trực tuyến không áp lực với cơ chế tự động
-              hóa thông minh, chống gian lận và tối ưu trải nghiệm thí sinh.
-            </p>
-          </div>
-          <div className="flex items-center space-x-2 text-xs text-teal-400">
-            <CustomIcon name="badgeShield" />
-            <p>Mã hóa đầu cuối hệ thống và giám sát trực tiếp</p>
-          </div>
+    <div className="font-display text-graphite min-h-screen bg-white antialiased lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/* Panel thương hiệu: chỉ hiện từ lg */}
+      <aside className="bg-ink relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:sticky lg:top-0 lg:flex lg:h-screen xl:px-16">
+        {/* Ánh đèn nhẹ trên mặt bảng */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 70% 55% at 35% 30%, rgba(255,255,255,0.07), transparent 70%)',
+          }}
+        />
+
+        <Link
+          to="/"
+          aria-label="ExamEdu, về trang chủ"
+          className="relative w-fit rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+        >
+          <Logo as="span" />
+        </Link>
+
+        <div className="relative flex min-h-0 flex-1 items-center py-6">
+          <ChalkboardIllustration />
         </div>
-        <div className="col-span-1 flex flex-col items-center justify-center p-8 md:col-span-7 md:p-16">
-          <div className="mx-auto w-full max-w-md">
-            <div>
-              <h2 className="mb-3 text-2xl font-bold tracking-tight">
-                Chào mừng ban trở lại
-              </h2>
-              <p className="text-md text-gray-400">
-                Vui lòng nhập thông tin để truy cập phòng thi.
-              </p>
-            </div>
-            <FlexibleTabs
-              tabs={[
-                { id: 'login', label: 'Đăng nhập' },
-                { id: 'regis', label: 'Đăng ký mới' },
-              ]}
-              variant={'grayBox'}
-              activeTabId={currentTab}
-              onChange={handleTabChange}
-              size="medium"
-              className="mt-8"
-            />
-            {/* Login */}
+
+        <p className="relative max-w-md leading-relaxed text-white/70 [@media(max-height:760px)]:hidden">
+          Đề thi cho mọi môn học, từ phương trình bậc hai đến cân bằng phản ứng
+          hóa học.
+        </p>
+      </aside>
+
+      {/* Form */}
+      <main className="flex min-h-screen flex-col px-5 py-8 sm:px-10 lg:min-h-0 lg:py-10">
+        <Link
+          to="/"
+          aria-label="ExamEdu, về trang chủ"
+          className="text-ink focus-visible:ring-primary-dark/40 w-fit rounded-md outline-none focus-visible:ring-2 lg:hidden"
+        >
+          <Logo as="span" />
+        </Link>
+
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
+          <h1 className="text-ink text-3xl font-extrabold tracking-tight">
+            {copy.title}
+          </h1>
+          <p className="text-graphite/70 mt-2">{copy.subtitle}</p>
+
+          <div
+            role="tablist"
+            aria-label="Đăng nhập hoặc đăng ký"
+            className="bg-sheet border-ink/10 mt-8 mb-8 grid grid-cols-2 gap-1 rounded-lg border p-1"
+          >
+            {TABS.map((tab) => {
+              const isActive = currentTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`auth-tab-${tab.id}`}
+                  aria-selected={isActive}
+                  aria-controls="auth-panel"
+                  onClick={() => setCurrentTab(tab.id)}
+                  className={`focus-visible:ring-primary-dark/40 h-9 rounded-md text-sm font-semibold transition-colors outline-none focus-visible:ring-2 ${
+                    isActive
+                      ? 'text-ink bg-white shadow-[0_1px_2px_rgba(11,79,74,0.12)]'
+                      : 'text-graphite/60 hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            id="auth-panel"
+            role="tabpanel"
+            aria-labelledby={`auth-tab-${currentTab}`}
+          >
             <Login currentTab={currentTab} />
-            {/* Register */}
-            <Register currentTab={currentTab} />
+            <Register
+              currentTab={currentTab}
+              onGoToLogin={() => setCurrentTab('login')}
+            />
           </div>
         </div>
-      </div>
+
+        <p className="text-graphite/50 text-center text-xs">
+          © {new Date().getFullYear()} ExamEdu
+        </p>
+      </main>
     </div>
   );
 }

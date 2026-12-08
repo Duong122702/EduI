@@ -158,7 +158,9 @@ const FormMessage = React.forwardRef<
       id={formMessageId}
       className={cn('text-destructive text-[0.8rem] font-medium', className)}
       {...props}
-    />
+    >
+      {body}
+    </p>
   );
 });
 FormMessage.displayName = 'FormMessage';
