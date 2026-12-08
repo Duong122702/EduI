@@ -1,117 +1,110 @@
 import { CustomIcon } from '../../../components/ui/CustomIcon';
 import Logo from '../../../components/ui/Logo';
 
+interface FooterLink {
+  label: string;
+  href: string;
+}
+
+const LINK_GROUPS: { title: string; links: FooterLink[] }[] = [
+  {
+    title: 'Sản phẩm',
+    links: [
+      { label: 'Tính năng', href: '#features' },
+      { label: 'Cho trường học', href: '#' },
+      { label: 'Cho doanh nghiệp', href: '#' },
+      { label: 'Bảng giá', href: '#' },
+    ],
+  },
+  {
+    title: 'Hỗ trợ',
+    links: [
+      { label: 'Hướng dẫn sử dụng', href: '#tutorials' },
+      { label: 'Trung tâm trợ giúp', href: '#' },
+      { label: 'Cộng đồng', href: '#' },
+      { label: 'Tài liệu API', href: '#' },
+    ],
+  },
+];
+
+const linkClass =
+  'text-graphite/70 hover:text-ink focus-visible:ring-primary-dark/40 rounded-sm transition-colors outline-none focus-visible:ring-2';
+
 function Footer() {
   return (
-    <div className="border-t border-gray-900 bg-gray-950 py-16 text-white">
-      <div className="container mx-auto px-4">
-        <div className="mb-4 grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <Logo />
-            <p className="my-6 max-w-sm text-sm leading-relaxed text-gray-400">
-              Nền tảng tổ chức thi và kiểm tra trực tuyến hàng đầu, mang đến
-              giải pháp đánh giá năng lực công bằng, minh bạch và hiệu quả nhất.
+    <footer className="bg-sheet text-graphite">
+      <div className="container mx-auto max-w-7xl px-4 pt-16 pb-10">
+        <div className="grid gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <Logo as="span" className="text-ink" />
+            <p className="text-graphite/70 mt-5 max-w-sm leading-relaxed">
+              Tổ chức thi và kiểm tra trực tuyến: trộn đề, chống gian lận và
+              chấm điểm tự động.
             </p>
           </div>
-          <div>
-            <h3 className="mb-6 text-sm font-semibold tracking-wider text-white">
-              SẢN PHẨM
-            </h3>
-            <ul className="space-y-4 text-sm leading-relaxed text-gray-400">
-              <li className="mb-4">
-                <a href="#" className="hover:text-primary transition-colors">
-                  Tính năng nổi bật
-                </a>
-              </li>
-              <li className="mb-4 leading-relaxed">
-                <a href="#" className="hover:text-primary transition-colors">
-                  Giải pháp cho Trường học
-                </a>
-              </li>
-              <li className="mb-4 leading-relaxed">
-                <a href="#" className="hover:text-primary transition-colors">
-                  Giải pháp cho Doanh nghiệp
-                </a>
-              </li>
-              <li className="mb-4 leading-relaxed">
-                <a href="#" className="hover:text-primary transition-colors">
-                  Bảng giá
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="mb-6 text-sm font-semibold tracking-wider text-white uppercase">
-              Hỗ Trợ
-            </h3>
-            <ul className="space-y-4 text-sm leading-relaxed text-gray-400">
-              <li className="mb-4">
-                <a href="#" className="hover:text-primary transition-colors">
-                  Trung tâm trợ giúp
-                </a>
-              </li>
-              <li className="mb-4">
-                <a href="#" className="hover:text-primary transition-colors">
-                  Hướng dẫn sử dụng
-                </a>
-              </li>
-              <li className="mb-4">
-                <a href="#" className="hover:text-primary transition-colors">
-                  Cộng đồng
-                </a>
-              </li>
-              <li className="mb-4">
-                <a href="#" className="hover:text-primary transition-colors">
-                  API Documentation
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="mb-6 text-sm font-semibold tracking-wider text-white uppercase">
-              Liên Hệ
-            </h3>
-            <ul className="leading-relaxed">
-              <li className="text-primary mb-4 flex items-start gap-2 text-sm">
-                <CustomIcon name="badgePhone" />
-                <div>
-                  <span className="text-gray-400">Hotline:</span>
-                  <a
-                    href="#"
-                    className="hover:text-primary text-white transition-colors"
-                  >
+
+          <div className="grid gap-10 sm:grid-cols-3 lg:col-span-7">
+            {LINK_GROUPS.map((group) => (
+              <nav key={group.title} aria-label={group.title}>
+                <h2 className="text-ink mb-4 text-sm font-bold">
+                  {group.title}
+                </h2>
+                <ul className="space-y-3 text-sm">
+                  {group.links.map((link) => (
+                    <li key={link.label}>
+                      <a href={link.href} className={linkClass}>
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+
+            <div>
+              <h2 className="text-ink mb-4 text-sm font-bold">Liên hệ</h2>
+              <ul className="space-y-3 text-sm">
+                <li className="flex items-center gap-2">
+                  <CustomIcon
+                    name="badgePhone"
+                    size="sm"
+                    className="text-primary-dark shrink-0"
+                  />
+                  <a href="tel:19001234" className={linkClass}>
                     1900 1234
                   </a>
-                </div>
-              </li>
-              <li className="text-primary mb-4 flex items-start gap-2 text-sm">
-                <CustomIcon name="badgeLetter" />
-                <div>
-                  <span className="text-gray-400">Email:</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CustomIcon
+                    name="badgeLetter"
+                    size="sm"
+                    className="text-primary-dark shrink-0"
+                  />
                   <a
-                    href="#"
-                    className="hover:text-primary text-white transition-colors"
+                    href="mailto:duong.cv.hec@gmail.com"
+                    className={`${linkClass} break-all`}
                   >
                     duong.cv.hec@gmail.com
                   </a>
-                </div>
-              </li>
-            </ul>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-gray-500 pt-8 text-sm text-gray-400 md:flex-row">
-          <p>© 2026 ExamEdu. All rights reserved.</p>
-          <div className="flex items-center gap-6">
-            <a href="#" className="transition-colors hover:text-white">
+
+        <div className="border-ink/20 text-graphite/60 mt-14 flex flex-col gap-4 border-t border-dashed pt-6 text-sm md:flex-row md:items-center md:justify-between">
+          <p>© {new Date().getFullYear()} ExamEdu. Bảo lưu mọi quyền.</p>
+          <div className="flex gap-6">
+            <a href="#" className={linkClass}>
               Điều khoản dịch vụ
             </a>
-            <a href="#" className="transition-colors hover:text-white">
+            <a href="#" className={linkClass}>
               Chính sách bảo mật
             </a>
           </div>
         </div>
       </div>
-    </div>
+    </footer>
   );
 }
 

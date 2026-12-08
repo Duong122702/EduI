@@ -1,21 +1,35 @@
 import { CustomIcon } from '../../../components/ui/CustomIcon';
 import type { TutorialCardProps } from '../../../types/HomeTypes/tutorialCardProps.type';
 
-function TutorialCard({ description, name, order, title }: TutorialCardProps) {
+interface TutorialStepProps extends TutorialCardProps {
+  isLast?: boolean;
+}
+
+function TutorialCard({
+  description,
+  name,
+  order,
+  title,
+  isLast = false,
+}: TutorialStepProps) {
   return (
-    <div className="relative z-10 flex flex-col items-center text-center">
-      <div className="group relative mb-6 flex h-24 w-24 items-center justify-center rounded-full border-4 border-gray-50 bg-white shadow-lg">
-        <div className="bg-primary-dark absolute inset-0 rounded-full opacity-0 transition-opacity duration-300 group-hover:opacity-10"></div>
-        <div className="bg-primary-dark absolute -top-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-sm font-bold text-white">
-          {order}
-        </div>
-        <CustomIcon name={name} className="text-primary-dark h-10 w-10" />
+    <li className="relative pl-16 md:pt-16 md:pl-0">
+      {/* Đường nối giữa các bước: dọc trên mobile, ngang từ md */}
+      {!isLast && (
+        <span
+          className="bg-ink/15 absolute top-12 bottom-[-2.25rem] left-[1.375rem] w-px md:top-[1.375rem] md:right-[-2.5rem] md:bottom-auto md:left-14 md:h-px md:w-auto"
+          aria-hidden="true"
+        />
+      )}
+      <span className="bg-ink absolute top-0 left-0 flex h-11 w-11 items-center justify-center rounded-full text-base font-bold text-white tabular-nums">
+        {order}
+      </span>
+      <div className="mb-2 flex items-center gap-2">
+        <CustomIcon name={name} className="text-primary-dark h-5 w-5" />
+        <h3 className="text-ink text-lg font-bold">{title}</h3>
       </div>
-      <h3 className="mb-3 text-xl font-bold">{title}</h3>
-      <p className="max-w-70 text-sm leading-relaxed text-gray-500">
-        {description}
-      </p>
-    </div>
+      <p className="text-graphite/70 max-w-xs leading-relaxed">{description}</p>
+    </li>
   );
 }
 
