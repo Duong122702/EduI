@@ -1,4 +1,3 @@
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   FormControl,
   FormField,
@@ -6,11 +5,18 @@ import {
   FormLabel,
 } from '@/components/ui/form';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import { Segmented } from '@/components/ui/Segmented';
+import { fieldHintClass, fieldLabelClass } from '../formStyles';
 
 interface IsPassageFieldProps<T extends FieldValues> {
   control: Control<T>;
   name: FieldPath<T>;
 }
+
+const KIND_OPTIONS = [
+  { value: 'single', label: 'Câu hỏi' },
+  { value: 'passage', label: 'Đoạn văn chung' },
+];
 
 export const IsPassageField = <T extends FieldValues>({
   control,
@@ -21,23 +27,20 @@ export const IsPassageField = <T extends FieldValues>({
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem className="bg-muted/20 flex flex-row items-center space-y-0 space-x-3 rounded-md border p-4 shadow-sm">
+        <FormItem className="gap-2">
+          <FormLabel className={fieldLabelClass}>Loại nội dung</FormLabel>
           <FormControl>
-            {/* Radix Checkbox phát sự kiện qua onCheckedChange, không phải onChange */}
-            <Checkbox
-              checked={!!field.value}
-              onCheckedChange={(checked) => field.onChange(checked === true)}
+            <Segmented
+              options={KIND_OPTIONS}
+              value={field.value ? 'passage' : 'single'}
+              onChange={(v) => field.onChange(v === 'passage')}
             />
           </FormControl>
-          <div className="space-y-1 leading-none">
-            <FormLabel className="cursor-pointer">
-              Đây là đoạn văn chung cho nhiều câu (câu hỏi chùm)
-            </FormLabel>
-            <p className="text-muted-foreground text-xs">
-              Chỉ chứa nội dung/hình ảnh dùng chung, không có đáp án và không
-              tính điểm.
-            </p>
-          </div>
+          <p className={fieldHintClass}>
+            {field.value
+              ? 'Đoạn văn hoặc hình dùng chung cho nhiều câu hỏi con. Không có đáp án và không tính điểm.'
+              : 'Một câu hỏi có đáp án, được chấm điểm khi nằm trong đề thi.'}
+          </p>
         </FormItem>
       )}
     />

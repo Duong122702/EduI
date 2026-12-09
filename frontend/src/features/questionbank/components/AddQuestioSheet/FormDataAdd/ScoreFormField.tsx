@@ -6,6 +6,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/Input';
+import { fieldInputClass, fieldLabelClass } from '../formStyles';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 interface ScoreFormFieldProps<T extends FieldValues> {
@@ -22,16 +23,14 @@ export const ScoreFormField = <T extends FieldValues>({
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel className="text-xs font-bold tracking-wider text-gray-600 uppercase">
-            Điểm cho câu hỏi:
-          </FormLabel>
+        <FormItem className="gap-2">
+          <FormLabel className={fieldLabelClass}>Điểm</FormLabel>
           <FormControl>
             <Input
               type="number"
               step="0.05"
-              placeholder="VD: 0.25"
-              className="rounded-xl bg-gray-50 text-xs focus-visible:border-teal-500 focus-visible:ring-2 focus-visible:ring-teal-300/50"
+              placeholder="0.25"
+              className={fieldInputClass}
               {...field}
             />
           </FormControl>

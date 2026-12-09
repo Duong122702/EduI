@@ -1,4 +1,5 @@
 import { MixedContent } from '@/components/ui/MixedContent';
+import { cn } from '@/lib/utils';
 import {
   OPTION_KEYS,
   STATEMENT_LABEL,
@@ -8,7 +9,11 @@ import {
 } from '@/utils/questionAnswer';
 
 // Câu từ bản trích xuất PDF dùng imageUrl, câu lưu trong ngân hàng dùng image_url.
-type OptionValue = { content?: string; imageUrl?: string | null; image_url?: string | null };
+type OptionValue = {
+  content?: string;
+  imageUrl?: string | null;
+  image_url?: string | null;
+};
 const optionImage = (opt: OptionValue) => opt.imageUrl ?? opt.image_url ?? null;
 
 interface QuestionAnswerViewProps {
@@ -20,9 +25,9 @@ interface QuestionAnswerViewProps {
 
 /**
  * Hiển thị phần phương án / ý / đáp án của một câu hỏi theo đúng loại:
- * - Trắc nghiệm: A, B, C, D (tô xanh đáp án đúng)
+ * - Trắc nghiệm: A, B, C, D trong ô tròn; ô của đáp án đúng được tô kín
  * - Đúng/Sai: 4 ý a), b), c), d) kèm nhãn Đúng/Sai của từng ý
- * - Trả lời ngắn: ô đáp án
+ * - Trả lời ngắn: đáp án đúng
  */
 export function QuestionAnswerView({
   questionType,
@@ -30,20 +35,20 @@ export function QuestionAnswerView({
   correctAnswer,
   compact = false,
 }: QuestionAnswerViewProps) {
-  const text = compact ? 'text-xs' : 'text-sm';
+  const text = compact ? 'text-[13px]' : 'text-sm';
 
   if (isShortAnswer(questionType)) {
     return (
-      <div className={`mt-2 ${text} text-slate-600`}>
-        <span className="font-semibold">Đáp án:</span>{' '}
+      <p className={cn('text-graphite/70 mt-3', text)}>
+        Đáp án:{' '}
         {correctAnswer ? (
-          <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+          <span className="bg-ink/10 text-ink rounded-md px-2 py-0.5 font-semibold">
             {correctAnswer}
           </span>
         ) : (
-          <span className="italic text-slate-400">chưa có</span>
+          <span className="text-graphite/50">chưa có</span>
         )}
-      </div>
+      </p>
     );
   }
 
@@ -52,69 +57,93 @@ export function QuestionAnswerView({
   if (isTrueFalse(questionType)) {
     const answers = parseTrueFalseAnswer(correctAnswer);
     return (
-      <div className="mt-2 divide-y divide-slate-100 rounded-md border border-slate-200">
+      <ul className="border-ink/10 divide-ink/10 mt-3 divide-y rounded-lg border">
         {OPTION_KEYS.map((key) => {
           const opt = options[key] ?? options[key.toLowerCase()];
           if (!opt) return null;
           const value = answers[key];
           return (
-            <div key={key} className={`flex items-start gap-2 px-3 py-1.5 ${text}`}>
-              <span className="w-5 shrink-0 font-semibold text-slate-500">
+            <li
+              key={key}
+              className={cn('flex items-start gap-2 px-3 py-2', text)}
+            >
+              <span className="text-graphite/60 w-5 shrink-0 font-semibold">
                 {STATEMENT_LABEL[key]})
               </span>
-              <div className="flex-1 text-slate-700">
+              <div className="text-graphite min-w-0 flex-1">
                 <MixedContent content={opt.content ?? ''} />
                 {optionImage(opt) && (
                   <img
                     src={optionImage(opt) ?? undefined}
                     alt={`Hình ý ${STATEMENT_LABEL[key]}`}
-                    className="mt-1 max-h-24 rounded border border-slate-100"
+                    className="border-ink/10 mt-1 max-h-24 rounded border"
                   />
                 )}
               </div>
               <span
-                className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-bold ${
-                  value === true
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : value === false
-                      ? 'bg-rose-50 text-rose-700'
-                      : 'bg-slate-50 text-slate-400'
-                }`}
+                className={cn(
+                  'shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold',
+                  value === true && 'bg-ink text-white',
+                  value === false && 'bg-graphite/10 text-graphite',
+                  value === undefined && 'text-graphite/50'
+                )}
               >
-                {value === true ? 'Đúng' : value === false ? 'Sai' : '—'}
+                {value === true
+                  ? 'Đúng'
+                  : value === false
+                    ? 'Sai'
+                    : 'Chưa chọn'}
               </span>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     );
   }
 
+  const correctKey = correctAnswer?.trim().toUpperCase();
+
   return (
-    <div className="mt-2 space-y-1 pl-2">
+    <ul className="mt-3 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
       {OPTION_KEYS.map((key) => {
         const opt = options[key] ?? options[key.toLowerCase()];
         if (!opt) return null;
-        const isCorrect = correctAnswer?.trim().toUpperCase() === key;
+        const isCorrect = correctKey === key;
         return (
-          <div
-            key={key}
-            className={`rounded px-2 py-0.5 ${text} ${
-              isCorrect ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600'
-            }`}
-          >
-            <span className="font-semibold">{key}.</span>{' '}
-            <MixedContent content={opt.content ?? ''} />
-            {optionImage(opt) && (
-              <img
-                src={optionImage(opt) ?? undefined}
-                alt={`Hình ${key}`}
-                className="mt-1 inline-block h-16 rounded border border-slate-100"
-              />
-            )}
-          </div>
+          <li key={key} className={cn('flex items-start gap-2', text)}>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
+                isCorrect
+                  ? 'border-ink bg-ink text-white'
+                  : 'border-ink/25 text-graphite/70'
+              )}
+            >
+              {key}
+            </span>
+            <div
+              className={cn(
+                'min-w-0 pt-0.5',
+                isCorrect ? 'text-graphite font-medium' : 'text-graphite/80'
+              )}
+            >
+              <span className="sr-only">
+                {key}
+                {isCorrect ? ' (đáp án đúng)' : ''}:{' '}
+              </span>
+              <MixedContent content={opt.content ?? ''} />
+              {optionImage(opt) && (
+                <img
+                  src={optionImage(opt) ?? undefined}
+                  alt={`Hình phương án ${key}`}
+                  className="border-ink/10 mt-1 block h-16 rounded border"
+                />
+              )}
+            </div>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

@@ -5,51 +5,61 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { LEVEL_SCALE, QUESTION_LEVELS } from '@/constants/levelScale';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import { Segmented } from '@/components/ui/Segmented';
+import { fieldLabelClass } from '../formStyles';
 
 interface LevelFormFieldProps<T extends FieldValues> {
   control: Control<T>;
   name: FieldPath<T>;
-  levelColorMap: Record<string, string>;
 }
+
+// Mỗi mức hiển thị kèm 4 ô tô, giống cột "Mức độ" trong danh sách câu hỏi.
+const LEVEL_OPTIONS = QUESTION_LEVELS.map((level, index) => ({
+  value: level,
+  label: (
+    <span className="flex flex-col items-center gap-1.5">
+      <span aria-hidden="true" className="flex gap-0.5">
+        {QUESTION_LEVELS.map((_, i) => (
+          <span
+            key={i}
+            className="size-2 rounded-full border"
+            style={
+              i <= index
+                ? {
+                    backgroundColor: LEVEL_SCALE[level].fill,
+                    borderColor: LEVEL_SCALE[level].fill,
+                  }
+                : { borderColor: '#b9c6c4' }
+            }
+          />
+        ))}
+      </span>
+      <span className="whitespace-nowrap">{level}</span>
+    </span>
+  ),
+}));
 
 export const LevelFormField = <T extends FieldValues>({
   control,
   name,
-  levelColorMap,
 }: LevelFormFieldProps<T>) => {
   return (
     <FormField
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
-          <FormLabel className="text-xs font-bold tracking-wider text-gray-600 uppercase">
-            Độ khó câu hỏi
-          </FormLabel>
+        <FormItem className="gap-2">
+          <FormLabel className={fieldLabelClass}>Mức độ</FormLabel>
           <FormControl>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {['Nhận biết', 'Thông hiểu', 'Vận dụng', 'Vận dụng cao'].map(
-                (item) => {
-                  const isSelected = field.value === item;
-                  const activeClass = levelColorMap[item];
-                  return (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => field.onChange(item)}
-                      className={`rounded-lg border py-2 text-xs font-medium transition-all ${
-                        isSelected
-                          ? `${activeClass} font-semibold shadow-sm`
-                          : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
-                      }`}
-                    >
-                      {item}
-                    </button>
-                  );
-                }
-              )}
-            </div>
+            <Segmented
+              options={LEVEL_OPTIONS}
+              value={field.value}
+              onChange={field.onChange}
+              className="max-sm:grid-cols-2!"
+              itemClassName="py-2.5"
+            />
           </FormControl>
           <FormMessage />
         </FormItem>

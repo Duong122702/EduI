@@ -1,7 +1,8 @@
-import { FormField, FormItem, FormLabel } from '@/components/ui/form';
+import { FormField, FormItem } from '@/components/ui/form';
 import type { Question } from '@/Models/questions.model';
 import { Plus, X } from 'lucide-react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import { fieldHintClass } from '../formStyles';
 
 interface SubQuestionFieldProps<T extends FieldValues> {
   control: Control<T>;
@@ -24,49 +25,58 @@ export const SubQuestionField = <T extends FieldValues>({
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem className="flex flex-col gap-2">
-          <FormLabel>Các câu hỏi con thuộc chùm này</FormLabel>
-          <div className="space-y-2">
-            {(field.value || []).map((id: string) => {
-              const questionData = questions.find((q) => q.id === id);
-              return (
-                <div
-                  key={id}
-                  className="bg-background flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm shadow-sm"
-                >
-                  <span className="truncate">
-                    {questionData?.content ||
-                      `Đang tải nội dung câu hỏi... (${id})`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const updatedValues = (field.value || []).filter(
-                        (val: string) => val !== id
-                      );
-                      field.onChange(updatedValues);
-                      setSelectedQuestions?.((prev) =>
-                        prev ? prev.filter((q) => q.id !== id) : null
-                      );
-                    }}
-                    className="text-muted-foreground hover:text-destructive shrink-0"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              );
-            })}
-            <div
+      render={({ field }) => {
+        const ids: string[] = field.value || [];
+        return (
+          <FormItem className="gap-3">
+            <p className={fieldHintClass}>
+              Chọn các câu đã có trong kho để gắn vào đoạn văn này. Chỉ hiện câu
+              cùng môn và cùng dạng đã chọn ở trên.
+            </p>
+            {ids.length > 0 && (
+              <ol className="space-y-2">
+                {ids.map((id, index) => {
+                  const questionData = questions.find((q) => q.id === id);
+                  return (
+                    <li
+                      key={id}
+                      className="border-ink/10 flex items-center gap-3 rounded-lg border bg-white py-2 pr-2 pl-3 text-sm"
+                    >
+                      <span className="text-graphite/60 w-5 shrink-0 tabular-nums">
+                        {index + 1}.
+                      </span>
+                      <span className="text-graphite min-w-0 flex-1 truncate">
+                        {questionData?.content || 'Đang tải nội dung câu hỏi…'}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Bỏ câu ${index + 1} khỏi đoạn văn`}
+                        onClick={() => {
+                          field.onChange(ids.filter((val) => val !== id));
+                          setSelectedQuestions?.((prev) =>
+                            prev ? prev.filter((q) => q.id !== id) : null
+                          );
+                        }}
+                        className="text-graphite/50 hover:text-pen hover:bg-pen/5 focus-visible:ring-ink/40 shrink-0 rounded-md p-1.5 outline-none focus-visible:ring-2"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            <button
+              type="button"
               onClick={onAddQuestion}
-              className="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-3 text-sm transition-colors"
+              className="border-ink/25 text-ink hover:bg-ink/5 focus-visible:ring-ink/40 flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2"
             >
-              <Plus className="h-4 w-4" />
-              Thêm câu hỏi
-            </div>
-          </div>
-        </FormItem>
-      )}
+              <Plus className="size-4" />
+              Chọn câu hỏi con
+            </button>
+          </FormItem>
+        );
+      }}
     />
   );
 };

@@ -125,7 +125,7 @@ function AddQuestionSheet({
       });
     }
   };
-  // THÊM ĐOẠN NÀY VÀO TRONG COMPONENT AddQuestionSheet
+  // Không đóng khung khi người dùng bấm vào bàn phím ảo của MathLive.
   const handleKeepSheetOpen = (e: Event) => {
     // Radix UI bọc event thật vào trong thuộc tính e.detail.originalEvent
     const originalEvent = (e as any).detail?.originalEvent;
@@ -149,57 +149,52 @@ function AddQuestionSheet({
     }
   };
   const options = form.watch('options');
+  const isEdit = !!editData;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      {/* Nội dung Sheet trượt từ bên phải ra (side="right") */}
       <SheetContent
         onPointerDownOutside={handleKeepSheetOpen}
         onInteractOutside={handleKeepSheetOpen}
         onFocusOutside={handleKeepSheetOpen}
         side="right"
-        className="w-full overflow-y-auto p-4 sm:max-w-125"
+        className="bg-sheet w-full gap-0 p-0 sm:max-w-2xl"
       >
-        <SheetHeader className="border-b pb-4 text-left">
-          <SheetTitle className="text-lg font-bold tracking-wide text-gray-800 uppercase">
-            {editData ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi mới'}
+        <SheetHeader className="border-ink/10 gap-1 border-b bg-white px-6 py-5 pr-14 text-left">
+          <SheetTitle className="font-display text-graphite text-xl font-bold">
+            {isEdit ? 'Sửa câu hỏi' : 'Thêm câu hỏi'}
           </SheetTitle>
-          <SheetDescription className="text-xs text-gray-500">
-            Thiết lập tham số và nội dung đáp án chuẩn.
+          <SheetDescription className="text-graphite/70 text-sm">
+            {isEdit
+              ? 'Chỉnh nội dung, đáp án hoặc phân loại rồi lưu lại.'
+              : 'Câu hỏi được lưu vào kho để chọn khi ráp đề thi.'}
           </SheetDescription>
         </SheetHeader>
 
-        {/* Form nhập liệu */}
-        <FormDataAdd
-          form={form}
-          onSubmit={onSubmit}
-          options={options}
-          questions={questions}
-          isEdit={!!editData}
-          open={open}
-        />
-        {/* Footer chứa nút thao tác */}
-        <SheetFooter className="flex gap-2 border-t pt-4">
+        <div className="flex-1 overflow-y-auto px-6 py-6">
+          <FormDataAdd
+            form={form}
+            onSubmit={onSubmit}
+            options={options}
+            questions={questions}
+            isEdit={isEdit}
+            open={open}
+          />
+        </div>
+
+        <SheetFooter className="border-ink/10 flex-row justify-end gap-2 border-t bg-white px-6 py-4">
           <SheetClose asChild>
-            <Button variant="outline" className="w-1/2">
-              Hủy bỏ
+            <Button variant="ghost" className="text-graphite/80 h-10 px-4">
+              Hủy
             </Button>
           </SheetClose>
           <Button
             type="submit"
-            className="w-1/2 bg-emerald-600 text-white hover:bg-emerald-700"
+            className="bg-ink hover:bg-ink/90 h-10 px-5 text-white"
             form="add-question-form"
             disabled={isPending}
           >
-            {isPending ? (
-              <span>
-                <span className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Đang lưu...
-                </span>
-              </span>
-            ) : (
-              'Lưu vào ngân hàng'
-            )}
+            {isPending && <Loader2 className="animate-spin" />}
+            {isPending ? 'Đang lưu…' : isEdit ? 'Lưu thay đổi' : 'Lưu vào kho'}
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -1,6 +1,10 @@
 // src/features/questionbank/Schemas/AddFormSchema.ts
 import * as Yup from 'yup';
-import { isTrueFalse, isTrueFalseAnswerComplete } from '@/utils/questionAnswer';
+import {
+  isShortAnswer,
+  isTrueFalse,
+  isTrueFalseAnswerComplete,
+} from '@/utils/questionAnswer';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const SUPPORTED_FORMATS = [
@@ -32,11 +36,11 @@ const singleOptionSchema = Yup.object().shape({
 });
 
 export const addFormSchema = Yup.object().shape({
-  subject: Yup.string().required('Vui lòng chọn bộ môn'),
+  subject: Yup.string().required('Chọn môn học cho câu hỏi.'),
   topic: Yup.string().optional(),
-  level: Yup.string().required('Vui lòng chọn độ khó'),
-  questionType: Yup.string().required('Vui lòng chọn kiểu câu hỏi'),
-  content: Yup.string().required('Nội dung đề bài không được để trống'),
+  level: Yup.string().required('Chọn mức độ cho câu hỏi.'),
+  questionType: Yup.string().required('Chọn dạng câu hỏi.'),
+  content: Yup.string().required('Nhập nội dung đề bài.'),
 
   // 👉 Thêm trường ảnh cho đề bài
   question_image_file: fileSchema,
@@ -52,12 +56,18 @@ export const addFormSchema = Yup.object().shape({
       if (isTrueFalse(questionType)) {
         return (
           isTrueFalseAnswerComplete(value) ||
-          this.createError({ message: 'Chọn Đúng hoặc Sai cho cả 4 ý a, b, c, d' })
+          this.createError({
+            message: 'Chọn Đúng hoặc Sai cho cả bốn ý a, b, c, d.',
+          })
         );
       }
       return (
         !!value?.trim() ||
-        this.createError({ message: 'Đáp án đúng không được để trống' })
+        this.createError({
+          message: isShortAnswer(questionType)
+            ? 'Nhập đáp án đúng.'
+            : 'Tô chữ cái của phương án đúng.',
+        })
       );
     }),
   options: Yup.object({
@@ -68,7 +78,7 @@ export const addFormSchema = Yup.object().shape({
   }).optional(),
   explanation: Yup.string().optional(),
   sourceLabel: Yup.string().optional(),
-  scoreWeight: Yup.number().required('Vui lòng nhập số điểm'),
+  scoreWeight: Yup.number().required('Nhập số điểm của câu.'),
   isPassage: Yup.boolean().optional().default(false),
   // Id các câu con được gắn vào đoạn văn chung (chỉ dùng khi tạo đoạn văn).
   child_ids: Yup.array().of(Yup.string().required()).default([]).optional(),

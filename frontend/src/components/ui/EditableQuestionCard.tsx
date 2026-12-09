@@ -1,22 +1,25 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { MixedContent } from '@/components/ui/MixedContent';
+import { Segmented } from '@/components/ui/Segmented';
 import { QuestionAnswerView } from '@/components/shared/QuestionAnswerView';
 import type { ExtractedQuestion } from '@/api/exam/extractExamPdf.api';
+import { cn } from '@/lib/utils';
 import {
   OPTION_KEYS,
   QUESTION_TYPE,
   QUESTION_TYPE_LIST,
   STATEMENT_LABEL,
+  isAnswerMissing,
   isShortAnswer,
   isTrueFalse,
-  isTrueFalseAnswerComplete,
   parseTrueFalseAnswer,
   serializeTrueFalseAnswer,
   type OptionKey,
 } from '@/utils/questionAnswer';
-import { BookOpenText, Pencil, Save, X } from 'lucide-react';
+import { AlertCircle, BookOpenText, Check, Pencil } from 'lucide-react';
 
 interface EditableQuestionCardProps {
   question: ExtractedQuestion;
@@ -25,6 +28,8 @@ interface EditableQuestionCardProps {
   /** Số câu con (chỉ dùng cho đoạn văn chung). */
   childCount?: number;
   isChild?: boolean;
+  /** id của thẻ, để danh sách cuộn tới câu cần xem lại. */
+  anchorId?: string;
   onSave: (updated: ExtractedQuestion) => void;
 }
 
@@ -33,6 +38,12 @@ const DEFAULT_SCORE: Record<string, number> = {
   [QUESTION_TYPE.TRUE_FALSE]: 1,
   [QUESTION_TYPE.SHORT_ANSWER]: 0.25,
 };
+
+const TYPE_OPTIONS = QUESTION_TYPE_LIST.map((t) => ({ value: t, label: t }));
+const TRUE_FALSE_OPTIONS = [
+  { value: 'TRUE', label: 'Đúng' },
+  { value: 'FALSE', label: 'Sai' },
+];
 
 const emptyOptions = () =>
   Object.fromEntries(
@@ -51,19 +62,24 @@ function changeType(q: ExtractedQuestion, type: string): ExtractedQuestion {
   };
 }
 
+const labelClass = 'text-graphite mb-1.5 block text-sm font-medium';
+const inputClass =
+  'border-ink/15 focus-visible:border-ink/40 focus-visible:ring-ink/15 rounded-lg bg-white text-sm';
 const textareaClass =
-  'w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none';
+  'border-ink/15 focus-visible:border-ink/40 focus-visible:ring-ink/15 text-graphite w-full rounded-lg border bg-white px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-[3px]';
 
 export function EditableQuestionCard({
   question,
   label,
   childCount,
   isChild = false,
+  anchorId,
   onSave,
 }: EditableQuestionCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<ExtractedQuestion>(question);
   const isPassage = question.isPassage;
+  const uid = useId();
 
   const startEdit = () => {
     setDraft({ ...question });
@@ -89,53 +105,58 @@ export function EditableQuestionCard({
     setDraft({ ...draft, correctAnswer: serializeTrueFalseAnswer(answers) });
   };
 
-  const frameClass = isPassage
-    ? 'border-amber-200 bg-amber-50/40'
-    : 'border-slate-200 bg-white';
-  const indentClass = isChild ? 'ml-6 border-l-4 border-l-amber-300' : '';
+  // Câu con nối với đoạn văn bằng một đường dọc bên trái.
+  const childClass = isChild
+    ? 'relative ml-5 sm:ml-8 before:absolute before:inset-y-0 before:-left-3 before:w-px before:bg-ink/20 sm:before:-left-4'
+    : '';
 
   // ---------------- CHẾ ĐỘ SỬA ----------------
   if (isEditing) {
     const tfAnswers = parseTrueFalseAnswer(draft.correctAnswer);
+    const correctKey = draft.correctAnswer.trim().toUpperCase();
+
     return (
-      <div
-        className={`rounded-lg border-2 border-blue-300 bg-blue-50/30 p-4 shadow-sm ${indentClass}`}
+      <article
+        id={anchorId}
+        aria-label={`Sửa ${label}`}
+        className={cn(
+          'border-ink/40 ring-ink/5 scroll-mt-4 rounded-xl border bg-white p-4 ring-4',
+          childClass
+        )}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-xs font-semibold text-blue-700">
-            Đang sửa: {label}
-          </span>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h4 className="text-graphite font-semibold">Sửa {label}</h4>
           <div className="flex items-center gap-1">
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 px-2 text-xs text-slate-500 hover:text-slate-700"
+              className="text-graphite/70"
               onClick={() => setIsEditing(false)}
             >
-              <X className="mr-1 h-3 w-3" />
               Hủy
             </Button>
             <Button
               size="sm"
-              className="h-7 rounded-md bg-blue-600 px-3 text-xs text-white hover:bg-blue-700"
+              className="bg-ink hover:bg-ink/90 text-white"
               onClick={save}
             >
-              <Save className="mr-1 h-3 w-3" />
-              Lưu
+              <Check />
+              Xong
             </Button>
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
+            <label htmlFor={`${uid}-content`} className={labelClass}>
               {isPassage
                 ? 'Đoạn văn chung'
                 : isTrueFalse(draft.questionType)
                   ? 'Phần dẫn'
-                  : 'Nội dung câu hỏi'}
+                  : 'Đề bài'}
             </label>
             <textarea
+              id={`${uid}-content`}
               className={textareaClass}
               rows={isPassage ? 5 : 3}
               value={draft.content}
@@ -145,32 +166,28 @@ export function EditableQuestionCard({
 
           {!isPassage && (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Loại câu hỏi
-                  </label>
-                  <select
-                    className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                  <span id={`${uid}-type`} className={labelClass}>
+                    Dạng câu hỏi
+                  </span>
+                  <Segmented
+                    aria-labelledby={`${uid}-type`}
+                    options={TYPE_OPTIONS}
                     value={draft.questionType}
-                    onChange={(e) => setDraft(changeType(draft, e.target.value))}
-                  >
-                    {QUESTION_TYPE_LIST.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => setDraft(changeType(draft, v))}
+                  />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Điểm {isTrueFalse(draft.questionType) && '(cả câu)'}
+                  <label htmlFor={`${uid}-score`} className={labelClass}>
+                    Điểm{isTrueFalse(draft.questionType) && ' cả câu'}
                   </label>
                   <Input
+                    id={`${uid}-score`}
                     type="number"
                     step="0.25"
                     min="0"
-                    className="h-8 text-sm"
+                    className={cn(inputClass, 'h-11')}
                     value={draft.scoreWeight}
                     onChange={(e) =>
                       setDraft({
@@ -182,82 +199,96 @@ export function EditableQuestionCard({
                 </div>
               </div>
 
-              {/* Trắc nghiệm: 4 phương án + chọn đáp án đúng */}
               {draft.questionType === QUESTION_TYPE.MULTIPLE_CHOICE && (
-                <div className="space-y-2">
-                  <label className="block text-xs font-medium text-slate-600">
-                    Phương án (chọn ô tròn ở đáp án đúng)
-                  </label>
-                  {OPTION_KEYS.map((key) => (
-                    <div key={key} className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name={`correct-${question.tempId ?? label}`}
-                        className="h-4 w-4 accent-emerald-600"
-                        checked={draft.correctAnswer.trim().toUpperCase() === key}
-                        onChange={() => setDraft({ ...draft, correctAnswer: key })}
-                      />
-                      <span className="w-5 text-center text-xs font-bold text-slate-500">
-                        {key}
-                      </span>
-                      <Input
-                        className="h-8 flex-1 text-sm"
-                        value={draft.options?.[key]?.content ?? ''}
-                        onChange={(e) => updateOption(key, e.target.value)}
-                      />
-                    </div>
-                  ))}
+                <div>
+                  <span id={`${uid}-options`} className={labelClass}>
+                    Các phương án
+                  </span>
+                  <p className="text-graphite/60 -mt-1 mb-2 text-xs">
+                    Tô vào chữ cái của phương án đúng.
+                  </p>
+                  <RadioGroupPrimitive.Root
+                    aria-labelledby={`${uid}-options`}
+                    value={correctKey}
+                    onValueChange={(key) =>
+                      setDraft({ ...draft, correctAnswer: key })
+                    }
+                    className="space-y-2"
+                  >
+                    {OPTION_KEYS.map((key) => (
+                      <div
+                        key={key}
+                        className={cn(
+                          'flex items-center gap-2 rounded-lg border p-1.5',
+                          correctKey === key
+                            ? 'border-ink/40 bg-ink/5'
+                            : 'border-ink/10'
+                        )}
+                      >
+                        <RadioGroupPrimitive.Item
+                          value={key}
+                          aria-label={`Phương án ${key} là đáp án đúng`}
+                          className="border-ink/30 text-ink hover:border-ink/60 focus-visible:ring-ink/40 data-[state=checked]:border-ink data-[state=checked]:bg-ink flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-1 data-[state=checked]:text-white"
+                        >
+                          {key}
+                        </RadioGroupPrimitive.Item>
+                        <Input
+                          aria-label={`Nội dung phương án ${key}`}
+                          className="focus-visible:border-ink/40 focus-visible:ring-ink/15 h-8 flex-1 rounded-md border-transparent bg-transparent text-sm shadow-none focus-visible:bg-white"
+                          value={draft.options?.[key]?.content ?? ''}
+                          onChange={(e) => updateOption(key, e.target.value)}
+                        />
+                      </div>
+                    ))}
+                  </RadioGroupPrimitive.Root>
                 </div>
               )}
 
-              {/* Đúng/Sai: 4 ý, mỗi ý chọn Đúng hoặc Sai */}
               {isTrueFalse(draft.questionType) && (
-                <div className="space-y-2">
-                  <label className="block text-xs font-medium text-slate-600">
-                    4 ý và đáp án Đúng/Sai của từng ý
-                  </label>
-                  {OPTION_KEYS.map((key) => (
-                    <div key={key} className="flex items-center gap-2">
-                      <span className="w-5 text-center text-xs font-bold text-slate-500">
-                        {STATEMENT_LABEL[key]})
-                      </span>
-                      <Input
-                        className="h-8 flex-1 text-sm"
-                        value={draft.options?.[key]?.content ?? ''}
-                        onChange={(e) => updateOption(key, e.target.value)}
-                      />
-                      {([true, false] as const).map((value) => {
-                        const active = tfAnswers[key] === value;
-                        return (
-                          <button
-                            key={String(value)}
-                            type="button"
-                            onClick={() => setTrueFalse(key, value)}
-                            className={`h-8 rounded-md border px-2 text-xs font-bold transition-colors ${
-                              active
-                                ? value
-                                  ? 'border-emerald-500 bg-emerald-500 text-white'
-                                  : 'border-rose-500 bg-rose-500 text-white'
-                                : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50'
-                            }`}
-                          >
-                            {value ? 'Đúng' : 'Sai'}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
+                <div>
+                  <span className={labelClass}>Bốn ý cần xét</span>
+                  <div className="space-y-2">
+                    {OPTION_KEYS.map((key) => {
+                      const v = tfAnswers[key];
+                      return (
+                        <div
+                          key={key}
+                          className="border-ink/10 flex items-center gap-2 rounded-lg border p-1.5"
+                        >
+                          <span className="text-graphite w-7 shrink-0 text-center text-sm font-semibold">
+                            {STATEMENT_LABEL[key]})
+                          </span>
+                          <Input
+                            aria-label={`Nội dung ý ${STATEMENT_LABEL[key]}`}
+                            className="focus-visible:border-ink/40 focus-visible:ring-ink/15 h-8 min-w-0 flex-1 rounded-md border-transparent bg-transparent text-sm shadow-none focus-visible:bg-white"
+                            value={draft.options?.[key]?.content ?? ''}
+                            onChange={(e) => updateOption(key, e.target.value)}
+                          />
+                          <Segmented
+                            aria-label={`Ý ${STATEMENT_LABEL[key]}: Đúng hay Sai`}
+                            options={TRUE_FALSE_OPTIONS}
+                            value={v === undefined ? '' : v ? 'TRUE' : 'FALSE'}
+                            onChange={(val) =>
+                              setTrueFalse(key, val === 'TRUE')
+                            }
+                            className="w-28 shrink-0 rounded-lg p-0.5"
+                            itemClassName="rounded-md px-2 py-1 data-[state=checked]:bg-ink data-[state=checked]:text-white"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
               {isShortAnswer(draft.questionType) && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Đáp án
+                  <label htmlFor={`${uid}-answer`} className={labelClass}>
+                    Đáp án đúng
                   </label>
                   <Input
-                    className="h-8 text-sm"
-                    placeholder="VD: 2,5"
+                    id={`${uid}-answer`}
+                    className={cn(inputClass, 'h-10')}
                     value={draft.correctAnswer}
                     onChange={(e) =>
                       setDraft({ ...draft, correctAnswer: e.target.value })
@@ -267,13 +298,16 @@ export function EditableQuestionCard({
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
-                  Giải thích (tùy chọn)
+                <label htmlFor={`${uid}-explanation`} className={labelClass}>
+                  Lời giải{' '}
+                  <span className="text-graphite/50 font-normal">
+                    (không bắt buộc)
+                  </span>
                 </label>
                 <textarea
+                  id={`${uid}-explanation`}
                   className={textareaClass}
                   rows={2}
-                  placeholder="Lời giải hoặc giải thích..."
                   value={draft.explanation ?? ''}
                   onChange={(e) =>
                     setDraft({ ...draft, explanation: e.target.value || null })
@@ -283,44 +317,47 @@ export function EditableQuestionCard({
             </>
           )}
         </div>
-      </div>
+      </article>
     );
   }
 
   // ---------------- CHẾ ĐỘ XEM ----------------
-  const missingAnswer =
-    !isPassage &&
-    (isTrueFalse(question.questionType)
-      ? !isTrueFalseAnswerComplete(question.correctAnswer)
-      : !question.correctAnswer);
+  const missingAnswer = isAnswerMissing(question);
 
   return (
-    <div
-      className={`group rounded-lg border p-4 shadow-sm ${frameClass} ${indentClass}`}
+    <article
+      id={anchorId}
+      tabIndex={-1}
+      aria-label={label}
+      className={cn(
+        'focus-visible:ring-ink/30 scroll-mt-4 rounded-xl border p-4 outline-none focus-visible:ring-2',
+        isPassage ? 'border-ink/15 bg-sheet' : 'bg-white',
+        !isPassage && (missingAnswer ? 'border-pen/35' : 'border-ink/10'),
+        childClass
+      )}
     >
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         {isPassage ? (
-          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-            <BookOpenText className="h-3.5 w-3.5" />
+          <p className="text-ink flex items-center gap-1.5 text-sm font-semibold">
+            <BookOpenText aria-hidden="true" className="size-4" />
             {label}
-            {childCount !== undefined && ` · dùng cho ${childCount} câu`}
-          </span>
-        ) : (
-          <>
-            <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">
-              {label}
-            </span>
-            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-              {question.questionType}
-            </span>
-            {question.scoreWeight > 0 && (
-              <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
-                {question.scoreWeight} điểm
+            {childCount !== undefined && (
+              <span className="text-graphite/60 font-normal">
+                , dùng cho {childCount} câu
               </span>
             )}
+          </p>
+        ) : (
+          <>
+            <span className="text-graphite text-sm font-semibold">{label}</span>
+            <span className="text-graphite/60 text-sm">
+              {question.questionType}
+              {question.scoreWeight > 0 && `, ${question.scoreWeight} điểm`}
+            </span>
             {missingAnswer && (
-              <span className="rounded bg-slate-50 px-2 py-0.5 text-xs text-slate-400 italic">
-                chưa có đáp án
+              <span className="text-pen bg-pen/5 flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium">
+                <AlertCircle aria-hidden="true" className="size-3.5" />
+                Chưa có đáp án
               </span>
             )}
           </>
@@ -328,22 +365,23 @@ export function EditableQuestionCard({
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto h-7 px-2 text-xs text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-blue-600"
+          aria-label={`Sửa ${label}`}
+          className="text-graphite/60 hover:text-ink -my-1 -mr-2 ml-auto"
           onClick={startEdit}
         >
-          <Pencil className="mr-1 h-3 w-3" />
+          <Pencil />
           Sửa
         </Button>
       </div>
 
-      <div className="text-sm whitespace-pre-line text-slate-800">
+      <div className="text-graphite text-sm leading-relaxed whitespace-pre-line">
         <MixedContent content={question.content} />
       </div>
       {question.imageUrl && (
         <img
           src={question.imageUrl}
-          alt="Hình câu hỏi"
-          className="mt-2 max-h-48 rounded border border-slate-100"
+          alt={`Hình của ${label.toLowerCase()}`}
+          className="border-ink/10 mt-2 max-h-48 rounded-lg border"
         />
       )}
 
@@ -357,11 +395,11 @@ export function EditableQuestionCard({
       )}
 
       {question.explanation && (
-        <div className="mt-2 rounded bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          <span className="font-semibold">Giải thích:</span>{' '}
+        <div className="bg-sheet text-graphite/80 mt-3 rounded-lg px-3 py-2 text-[13px] leading-relaxed">
+          <span className="text-graphite font-medium">Lời giải: </span>
           <MixedContent content={question.explanation} />
         </div>
       )}
-    </div>
+    </article>
   );
 }

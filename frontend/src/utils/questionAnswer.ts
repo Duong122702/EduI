@@ -52,3 +52,15 @@ export function isTrueFalseAnswerComplete(raw?: string | null): boolean {
   const parsed = parseTrueFalseAnswer(raw);
   return OPTION_KEYS.every((k) => parsed[k] !== undefined);
 }
+
+/** Câu (không phải đoạn văn chung) chưa có đủ đáp án theo đúng dạng của nó. */
+export function isAnswerMissing(q: {
+  isPassage?: boolean | null;
+  questionType: string;
+  correctAnswer?: string | null;
+}): boolean {
+  if (q.isPassage) return false;
+  return isTrueFalse(q.questionType)
+    ? !isTrueFalseAnswerComplete(q.correctAnswer)
+    : !q.correctAnswer?.trim();
+}
