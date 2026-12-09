@@ -1,10 +1,16 @@
 import { Form } from '@/components/ui/form';
-
-import { levelColorMap } from '@/constants/levelColor';
 import type { QuestionFormAddValue } from '@/features/questionbank/Schemas/AddFormSchema';
 import { useQuestionOptions } from '@/hooks/Question/useQuestionOptions';
+import { useObjectUrl } from '@/hooks/useObjectUrl';
 import type { Question } from '@/Models/questions.model';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { SubjectFormField } from './FormDataAdd/SubjectFormField';
 import { TopicFormField } from './FormDataAdd/TopicFormField';
@@ -17,6 +23,7 @@ import { ScoreFormField } from './FormDataAdd/ScoreFormField';
 import { IsPassageField } from './FormDataAdd/IsPassageField';
 import { SubQuestionField } from './FormDataAdd/SubQuestionField';
 import { ListQuestion } from '@/features/examroom/components/ListQuestion';
+import { sectionLegendClass } from './formStyles';
 
 interface FormDataAddProps {
   form: UseFormReturn<QuestionFormAddValue>;
@@ -28,6 +35,27 @@ interface FormDataAddProps {
 }
 
 export type OptionKey = 'A' | 'B' | 'C' | 'D';
+
+function FormSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="border-ink/10 rounded-2xl border bg-white p-5"
+    >
+      <h3 id={id} className={sectionLegendClass}>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
 
 export const FormDataAdd = ({
   form,
@@ -56,17 +84,13 @@ export const FormDataAdd = ({
       { shouldDirty: true }
     );
   }, [selectedQuestions, form]);
-  // Thêm 1 ref cho ảnh đề bài trong FormDataAdd:
-  const questionImageRef = useRef<HTMLInputElement>(null);
 
+  const questionImageRef = useRef<HTMLInputElement>(null);
   const questionImageFile = form.watch('question_image_file') as
     | File
     | null
     | undefined;
-  const questionImagePreview =
-    questionImageFile instanceof File
-      ? URL.createObjectURL(questionImageFile)
-      : null;
+  const questionImagePreview = useObjectUrl(questionImageFile);
 
   const handleFileContentChange = (
     e: ChangeEvent<HTMLInputElement, HTMLInputElement>
@@ -88,73 +112,76 @@ export const FormDataAdd = ({
     }
   };
 
-  const onError = (errors: any) => {
-    console.log('Form Validation Errors: ', errors);
-  };
   return (
     <>
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit(onSubmit, onError)}
-          className="space-y-5 py-4"
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-4"
           id="add-question-form"
+          noValidate
         >
-          {/* CÂU HỎI CHÙM (PASSAGE) */}
-          <IsPassageField control={form.control} name="isPassage" />
-          {/* BỘ MÔN */}
-          <SubjectFormField
-            control={form.control}
-            name="subject"
-            uniqueSubjects={uniqueSubjects}
-          />
+          <FormSection title={'Phân loại'}>
+            <div className="space-y-5">
+              <IsPassageField control={form.control} name="isPassage" />
+              <div className="grid gap-5 sm:grid-cols-2">
+                <SubjectFormField
+                  control={form.control}
+                  name="subject"
+                  uniqueSubjects={uniqueSubjects}
+                />
+                <TopicFormField control={form.control} name="topic" />
+              </div>
+              <LevelFormField control={form.control} name="level" />
+            </div>
+          </FormSection>
 
-          {/* CHỦ ĐỀ */}
-          <TopicFormField control={form.control} name="topic" />
+          <FormSection
+            title={isPassage ? 'Nội dung đoạn văn' : 'Đề bài và đáp án'}
+          >
+            <div className="space-y-5">
+              <ContentFormField
+                control={form.control}
+                name="content"
+                isPassage={!!isPassage}
+                handleDelete={handleDelete}
+                handleFileContentChange={handleFileContentChange}
+                questionImageFile={questionImageFile}
+                questionImagePreview={questionImagePreview}
+                questionImageRef={questionImageRef}
+              />
+              <TypeFormField form={form} hideAnswers={!!isPassage} />
+            </div>
+          </FormSection>
 
-          {/* ĐỘ KHÓ */}
-          <LevelFormField
-            control={form.control}
-            name="level"
-            levelColorMap={levelColorMap}
-          />
-
-          {/* THỂ LOẠI CÂU HỎI VÀ ĐÁP ÁN (đoạn văn chung chỉ chọn loại, không có đáp án) */}
-          <TypeFormField form={form} hideAnswers={!!isPassage} />
-
-          {/* NỘI DUNG ĐỀ BÀI */}
-          <ContentFormField
-            control={form.control}
-            name="content"
-            handleDelete={handleDelete}
-            handleFileContentChange={handleFileContentChange}
-            questionImageFile={questionImageFile}
-            questionImagePreview={questionImagePreview}
-            questionImageRef={questionImageRef}
-          />
-          {/* HƯỚNG DẪN GIẢI */}
-          {!isPassage && (
-            <ExplanationFormField control={form.control} name="explanation" />
-          )}
-
-          {/* SỐ THỨ TỰ & ĐIỂM SỐ */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <SourceFormField control={form.control} name="sourceLabel" />
-
-            {!isPassage && (
-              <ScoreFormField control={form.control} name="scoreWeight" />
-            )}
-          </div>
           {isPassage && !isEdit && (
-            <SubQuestionField
-              control={form.control}
-              name="child_ids"
-              questions={selectedQuestions || []}
-              setSelectedQuestions={setSelectedQuestions}
-              onAddQuestion={() => {
-                setOpenListQuestion(true);
-              }}
-            />
+            <FormSection title={'Câu hỏi con'}>
+              <SubQuestionField
+                control={form.control}
+                name="child_ids"
+                questions={selectedQuestions || []}
+                setSelectedQuestions={setSelectedQuestions}
+                onAddQuestion={() => setOpenListQuestion(true)}
+              />
+            </FormSection>
           )}
+
+          <FormSection title={isPassage ? 'Nguồn' : 'Lời giải, nguồn và điểm'}>
+            <div className="space-y-5">
+              {!isPassage && (
+                <ExplanationFormField
+                  control={form.control}
+                  name="explanation"
+                />
+              )}
+              <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                <SourceFormField control={form.control} name="sourceLabel" />
+                {!isPassage && (
+                  <ScoreFormField control={form.control} name="scoreWeight" />
+                )}
+              </div>
+            </div>
+          </FormSection>
         </form>
       </Form>
       <ListQuestion

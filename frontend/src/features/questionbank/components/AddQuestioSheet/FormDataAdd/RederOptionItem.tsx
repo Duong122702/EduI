@@ -3,175 +3,166 @@ import type { OptionKey } from '../FormDataAdd';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { ImagePlus, X } from 'lucide-react';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
 import {
   STATEMENT_LABEL,
   parseTrueFalseAnswer,
   serializeTrueFalseAnswer,
 } from '@/utils/questionAnswer';
-import { Label } from '@/components/ui/label';
 import type { UseFormReturn } from 'react-hook-form';
 import type { QuestionFormAddValue } from '@/features/questionbank/Schemas/AddFormSchema';
 import { useHandleFile } from '@/hooks/Question/useHandleFile';
+import { useObjectUrl } from '@/hooks/useObjectUrl';
+import { Segmented } from '@/components/ui/Segmented';
 
 interface RederOptionItemProps {
   optionKey: OptionKey;
   isTrueFalse: boolean;
+  /** Trắc nghiệm: phương án này đang được chọn là đáp án đúng. */
+  isCorrect?: boolean;
   form: UseFormReturn<QuestionFormAddValue>;
 }
 
+const TRUE_FALSE_OPTIONS = [
+  { value: 'TRUE', label: 'Đúng' },
+  { value: 'FALSE', label: 'Sai' },
+];
+
+/**
+ * Một phương án (trắc nghiệm) hoặc một ý (Đúng/Sai).
+ * Trắc nghiệm: ô chữ cái bên trái là nút chọn đáp án đúng, tô kín khi được chọn
+ * như trên phiếu trả lời. Phải được đặt trong RadioGroup của đáp án đúng.
+ */
 export const RenderOptionItem = ({
   optionKey,
   isTrueFalse,
+  isCorrect = false,
   form,
 }: RederOptionItemProps) => {
   const selectedFile = form.watch(`options.${optionKey}.image_file`) as
     | File
     | null
     | undefined;
-  const previewUrl =
-    selectedFile instanceof File ? URL.createObjectURL(selectedFile) : null;
+  const previewUrl = useObjectUrl(selectedFile);
   const contentValue = form.watch(`options.${optionKey}.content`) || '';
   const tfValue = parseTrueFalseAnswer(form.watch('correct_answer'))[optionKey];
 
   const { handleFileChange, handleRemoveImage, fileInputRefs } =
     useHandleFile(form);
 
+  const label = isTrueFalse ? `${STATEMENT_LABEL[optionKey]})` : optionKey;
+  // Viết thường phần chữ, giữ nguyên chữ cái phương án (A, B, C, D).
+  const name = isTrueFalse
+    ? `ý ${STATEMENT_LABEL[optionKey]}`
+    : `phương án ${optionKey}`;
+  const Name = name.charAt(0).toUpperCase() + name.slice(1);
+
   return (
-    <div className="space-y-2 rounded-xl border border-gray-100 bg-gray-50/60 p-3 transition-all hover:border-gray-200">
-      <div className="flex items-center gap-3">
-        <span className="w-5 text-center text-sm font-bold text-gray-700">
-          {isTrueFalse ? `${STATEMENT_LABEL[optionKey]})` : optionKey}
-        </span>
+    <div
+      className={cn(
+        'rounded-xl border p-2 transition-colors',
+        isCorrect ? 'border-ink/40 bg-ink/5' : 'border-ink/10 bg-white'
+      )}
+    >
+      <div className="flex items-center gap-2">
+        {isTrueFalse ? (
+          <span
+            aria-hidden="true"
+            className="text-graphite flex size-9 shrink-0 items-center justify-center text-sm font-semibold"
+          >
+            {label}
+          </span>
+        ) : (
+          <RadioGroupPrimitive.Item
+            value={optionKey}
+            aria-label={`${Name} là đáp án đúng`}
+            title="Chọn làm đáp án đúng"
+            className="border-ink/30 text-ink hover:border-ink/60 focus-visible:ring-ink/40 data-[state=checked]:border-ink data-[state=checked]:bg-ink flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2 data-[state=checked]:text-white"
+          >
+            {label}
+          </RadioGroupPrimitive.Item>
+        )}
 
-        {/* Ô nhập nội dung chữ */}
-        <div className="flex-1">
-          <Input
-            placeholder={
-              isTrueFalse
-                ? `Ý ${STATEMENT_LABEL[optionKey]}`
-                : `Lựa chọn ${optionKey}`
-            }
-            value={contentValue}
-            onChange={(e) =>
-              form.setValue(`options.${optionKey}.content`, e.target.value, {
-                shouldValidate: true,
-                shouldDirty: true,
-              })
-            }
-            className="bg-white text-sm"
-          />
-        </div>
+        <Input
+          aria-label={`Nội dung ${name}`}
+          placeholder={`Nội dung ${name}`}
+          value={contentValue}
+          onChange={(e) =>
+            form.setValue(`options.${optionKey}.content`, e.target.value, {
+              shouldValidate: true,
+              shouldDirty: true,
+            })
+          }
+          className="focus-visible:border-ink/40 focus-visible:ring-ink/15 h-9 min-w-0 flex-1 rounded-lg border-transparent bg-transparent text-sm shadow-none hover:bg-white/70 focus-visible:bg-white"
+        />
 
-        {/* Input file ẩn */}
         <input
           type="file"
           accept="image/png, image/jpeg, image/jpg, image/webp"
           ref={fileInputRefs[optionKey]}
           className="hidden"
+          tabIndex={-1}
+          aria-hidden="true"
           onChange={(e) => {
             const file = e.target.files?.[0] || null;
             handleFileChange(optionKey, file);
           }}
         />
-
-        {/* Nút bấm tải ảnh */}
         <Button
           type="button"
-          variant="outline"
-          size="icon"
-          title="Tải ảnh lên từ máy tính"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`${selectedFile ? 'Đổi' : 'Thêm'} ảnh cho ${name}`}
+          title={selectedFile ? 'Đổi ảnh' : 'Thêm ảnh'}
           className={cn(
-            'h-9 w-9 shrink-0 transition-colors',
-            selectedFile && 'border-teal-500 bg-teal-50 text-teal-600'
+            'text-graphite/50 hover:text-ink shrink-0',
+            selectedFile && 'text-ink bg-ink/10'
           )}
           onClick={() => fileInputRefs[optionKey].current?.click()}
         >
-          <ImagePlus className="h-4 w-4" />
+          <ImagePlus />
         </Button>
 
-        {/* Khối chọn Đúng / Sai hoặc Đáp án đúng */}
-        {!isTrueFalse ? (
-          <div className="flex items-center space-x-1.5 pl-1">
-            <RadioGroupItem
-              value={optionKey}
-              id={`option-${optionKey}`}
-              className="border-gray-300 text-emerald-600 focus:ring-emerald-500 data-[state=checked]:border-emerald-600 data-[state=checked]:text-emerald-600"
-            />
-            <Label
-              htmlFor={`option-${optionKey}`}
-              className="cursor-pointer text-xs font-bold tracking-wider text-gray-500 uppercase"
-            >
-              Đúng
-            </Label>
-          </div>
-        ) : (
-          // Mỗi ý có RadioGroup riêng để chọn Đúng/Sai độc lập cho cả 4 ý.
-          <RadioGroup
-            value={
-              tfValue === undefined
-                ? ''
-                : `${optionKey}_${tfValue ? 'TRUE' : 'FALSE'}`
-            }
-            onValueChange={(value) => {
-              const next = parseTrueFalseAnswer(form.getValues('correct_answer'));
-              next[optionKey] = value.endsWith('_TRUE');
+        {isTrueFalse && (
+          <Segmented
+            aria-label={`${Name}: Đúng hay Sai`}
+            options={TRUE_FALSE_OPTIONS}
+            value={tfValue === undefined ? '' : tfValue ? 'TRUE' : 'FALSE'}
+            onChange={(value) => {
+              const next = parseTrueFalseAnswer(
+                form.getValues('correct_answer')
+              );
+              next[optionKey] = value === 'TRUE';
               form.setValue('correct_answer', serializeTrueFalseAnswer(next), {
                 shouldValidate: true,
                 shouldDirty: true,
               });
             }}
-            className="flex items-center space-x-2 pl-1"
-          >
-            <div className="flex items-center space-x-1">
-              <RadioGroupItem
-                value={`${optionKey}_TRUE`}
-                id={`option-tf-${optionKey}-true`}
-                className="border-gray-300 text-emerald-600 focus:ring-emerald-500"
-              />
-              <Label
-                htmlFor={`option-tf-${optionKey}-true`}
-                className="cursor-pointer text-xs font-bold text-gray-500 uppercase"
-              >
-                Đúng
-              </Label>
-            </div>
-            <div className="flex items-center space-x-1">
-              <RadioGroupItem
-                value={`${optionKey}_FALSE`}
-                id={`option-tf-${optionKey}-false`}
-                className="border-gray-300 text-rose-600 focus:ring-rose-500"
-              />
-              <Label
-                htmlFor={`option-tf-${optionKey}-false`}
-                className="cursor-pointer text-xs font-bold text-gray-500 uppercase"
-              >
-                Sai
-              </Label>
-            </div>
-          </RadioGroup>
+            className="w-32 shrink-0 rounded-lg p-0.5"
+            itemClassName="rounded-md px-2 py-1 data-[state=checked]:bg-ink data-[state=checked]:text-white"
+          />
         )}
       </div>
 
-      {/* Khung xem trước (Preview) ảnh đã tải lên */}
-      {previewUrl && (
-        <div className="ml-8 flex items-center gap-3 pt-1">
-          <div className="relative inline-block overflow-hidden rounded-lg border border-gray-200 bg-white p-1 shadow-sm">
+      {previewUrl && selectedFile && (
+        <div className="mt-2 ml-11 flex items-center gap-3">
+          <div className="border-ink/10 relative inline-block overflow-hidden rounded-lg border bg-white p-1">
             <img
               src={previewUrl}
-              alt={`Preview ${optionKey}`}
+              alt={`Ảnh của ${name}`}
               className="h-20 max-w-xs rounded object-contain"
             />
             <button
               type="button"
-              className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white transition-opacity hover:bg-black/80"
+              aria-label={`Bỏ ảnh của ${name}`}
+              className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
               onClick={() => handleRemoveImage(optionKey)}
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="size-3.5" />
             </button>
           </div>
-          <span className="max-w-xs truncate text-[11px] text-gray-500 italic">
-            {selectedFile?.name} ({(selectedFile!.size / 1024).toFixed(1)} KB)
+          <span className="text-graphite/60 max-w-xs truncate text-xs">
+            {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
           </span>
         </div>
       )}

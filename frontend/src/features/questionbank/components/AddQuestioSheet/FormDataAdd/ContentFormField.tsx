@@ -11,10 +11,12 @@ import { cn } from '@/lib/utils';
 import { ImagePlus, X } from 'lucide-react';
 import type { ChangeEvent, RefObject } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import { fieldHintClass, fieldLabelClass } from '../formStyles';
 
 interface ContentFormFieldProps<T extends FieldValues> {
   control: Control<T>;
   name: FieldPath<T>;
+  isPassage?: boolean;
   handleFileContentChange: (
     e: ChangeEvent<HTMLInputElement, HTMLInputElement>
   ) => void;
@@ -27,6 +29,7 @@ interface ContentFormFieldProps<T extends FieldValues> {
 export const ContentFormField = <T extends FieldValues>({
   control,
   name,
+  isPassage = false,
   handleFileContentChange,
   questionImagePreview,
   questionImageRef,
@@ -38,63 +41,64 @@ export const ContentFormField = <T extends FieldValues>({
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem className="space-y-2">
-          <div className="flex items-center justify-between">
-            <FormLabel className="text-xs font-bold tracking-wider text-gray-600 uppercase">
-              Nội dung đề bài
+        <FormItem className="gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <FormLabel className={fieldLabelClass}>
+              {isPassage ? 'Đoạn văn' : 'Đề bài'}
             </FormLabel>
 
-            {/* Input file ẩn cho ảnh đề bài */}
             <input
               type="file"
               accept="image/png, image/jpeg, image/jpg, image/webp"
               ref={questionImageRef}
               className="hidden"
-              onChange={(e) => {
-                handleFileContentChange(e);
-              }}
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={handleFileContentChange}
             />
-
-            {/* Nút bấm thêm ảnh cho đề bài */}
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => questionImageRef.current?.click()}
               className={cn(
-                'h-7 gap-1.5 rounded-lg px-2.5 text-xs text-gray-600',
-                questionImageFile &&
-                  'border-teal-500 bg-teal-50 font-medium text-teal-600'
+                'text-graphite/70 hover:text-ink -mr-2 h-8',
+                questionImageFile && 'text-ink'
               )}
             >
-              <ImagePlus className="h-3.5 w-3.5" />
-              {questionImageFile ? 'Đổi ảnh đề bài' : 'Thêm ảnh đề bài'}
+              <ImagePlus />
+              {questionImageFile ? 'Đổi ảnh' : 'Thêm ảnh'}
             </Button>
           </div>
 
           <FormControl>
-            <MathInput value={field.value} onChange={field.onChange} />
+            <div className="[&>div]:border-ink/15 [&>div]:focus-within:border-ink/40 [&>div]:focus-within:ring-ink/15 [&>div]:min-h-28 [&>div]:rounded-lg [&>div]:bg-white [&>div]:focus-within:ring-[3px] [&>div]:focus-within:ring-offset-0">
+              <MathInput value={field.value} onChange={field.onChange} />
+            </div>
           </FormControl>
+          <p className={fieldHintClass}>
+            Gõ công thức trực tiếp, hoặc mở bàn phím toán ở góc ô nhập.
+          </p>
 
-          {/* Preview ảnh của đề bài */}
           {questionImagePreview && (
-            <div className="mt-2 flex items-start gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-2.5">
-              <div className="relative inline-block overflow-hidden rounded-lg border border-gray-200 bg-white">
+            <div className="border-ink/10 bg-sheet/60 flex items-start gap-3 rounded-xl border p-2.5">
+              <div className="border-ink/10 relative inline-block overflow-hidden rounded-lg border bg-white">
                 <img
                   src={questionImagePreview}
-                  alt="Ảnh đề bài"
+                  alt={isPassage ? 'Ảnh của đoạn văn' : 'Ảnh đề bài'}
                   className="h-28 max-w-sm rounded object-contain"
                 />
                 <button
                   type="button"
+                  aria-label="Bỏ ảnh"
                   className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
                   onClick={handleDelete}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="size-3.5" />
                 </button>
               </div>
-              <div className="space-y-1 text-xs text-gray-500">
-                <p className="max-w-xs truncate font-medium text-gray-700">
+              <div className="text-graphite/60 space-y-1 text-xs">
+                <p className="text-graphite max-w-xs truncate font-medium">
                   {questionImageFile?.name}
                 </p>
                 <p>{((questionImageFile?.size || 0) / 1024).toFixed(1)} KB</p>
