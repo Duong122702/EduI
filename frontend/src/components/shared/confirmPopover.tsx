@@ -25,7 +25,7 @@ export const ConfirmPopover = ({
     try {
       setIsLoading(true);
       onConfirm();
-      setIsOpen(true);
+      setIsOpen(false);
     } finally {
       setIsLoading(false);
     }
