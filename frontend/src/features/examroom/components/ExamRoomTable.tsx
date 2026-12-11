@@ -1,7 +1,4 @@
-import { ConfirmPopover } from '@/components/shared/confirmPopover';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/Input';
 import {
   Table,
@@ -11,29 +8,47 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  DEFAULT_SUBJECT_PATHS,
+  getSubjectPaths,
+} from '@/constants/subjectPaths';
 import type { Exam } from '@/Models/exams.model';
 import type { ExamParamPayload } from '@/schemas/payload/examParamPayload.type';
 import {
   ChevronLeft,
   ChevronRight,
-  CirclePlus,
   ListChecks,
+  Plus,
   Search,
-  Trash2,
+  X,
 } from 'lucide-react';
+import { StructureMeter } from './StructureMeter';
 
 interface ExamRoomTableProps {
-  searchQuery?: string;
-  setSearchQuery?: (query: string) => void;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
   params: ExamParamPayload;
   setParams: React.Dispatch<React.SetStateAction<ExamParamPayload>>;
   exams: Exam[];
   totalExams: number;
   isPending: boolean;
-  setIsAddExamOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  onCreate: () => void;
   onViewQuestions: (exam: Exam) => void;
 }
+
+const SKELETON_ROWS = 4;
+const MAX_ROOM_CHIPS = 2;
+
+const formatDate = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleDateString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+};
 
 export const ExamRoomTable = ({
   searchQuery,
@@ -43,201 +58,288 @@ export const ExamRoomTable = ({
   isPending,
   params,
   setParams,
-  setIsAddExamOpen,
+  onCreate,
   onViewQuestions,
 }: ExamRoomTableProps) => {
-  const totalPages = Math.ceil(totalExams / (params.page_size || 10)) || 1;
+  const page = params.page || 1;
+  const pageSize = params.page_size || 10;
+  const totalPages = Math.max(Math.ceil(totalExams / pageSize), 1);
+  const from = totalExams === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, totalExams);
+  const isSearching = searchQuery.trim() !== '';
+
   const handleChangePage = (newPage: number) => {
     if (newPage >= 1 && newPage <= totalPages) {
       setParams((prev) => ({ ...prev, page: newPage }));
     }
   };
+
   return (
-    <>
-      <Card className="rounded-2xl border-slate-100 bg-white p-6 shadow-sm">
-        <div className="flex gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
-            <div className="relative w-1/3 min-w-65">
-              <Search className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={searchQuery}
-                onChange={(e) =>
-                  setSearchQuery && setSearchQuery(e.target.value)
-                }
-                placeholder="Tìm kiếm tên phòng thi"
-                className="h-11 truncate rounded-2xl border-slate-200 bg-slate-50/50 pl-11 text-sm placeholder:text-slate-400 focus-visible:ring-emerald-500"
-              />
-            </div>
-            {/* Tabs */}
-            <div className="flex w-1/3">
-              <Tabs
-                defaultValue="all"
-                value={params.status || 'all'}
-                onValueChange={(value) => {
-                  setParams({ ...params, status: value, page: 1 });
-                }}
-                className="w-full"
+    <section
+      aria-labelledby="exam-list-heading"
+      className="border-ink/10 rounded-2xl border bg-white"
+    >
+      <div className="border-ink/10 flex flex-wrap items-center gap-3 border-b p-4 md:px-5">
+        <h2
+          id="exam-list-heading"
+          className="font-display text-graphite mr-auto text-base font-semibold"
+        >
+          Đề thi của bạn
+          {!isPending && (
+            <span className="text-graphite/60 ml-2 text-sm font-normal tabular-nums">
+              {totalExams.toLocaleString('vi-VN')} đề
+            </span>
+          )}
+        </h2>
+        <div className="relative w-full sm:w-80">
+          <Search
+            aria-hidden="true"
+            className="text-graphite/50 pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm theo tên đề"
+            aria-label="Tìm theo tên đề"
+            className="border-ink/15 bg-sheet/60 focus-visible:border-ink/40 focus-visible:ring-ink/15 h-10 rounded-full pl-10 text-sm"
+          />
+        </div>
+      </div>
+
+      {!isPending && exams.length === 0 ? (
+        <div className="flex flex-col items-center px-6 py-16 text-center">
+          <EmptyPaper />
+          {isSearching ? (
+            <>
+              <p className="text-graphite mt-5 font-semibold">
+                Không có đề nào có tên chứa “{searchQuery.trim()}”
+              </p>
+              <p className="text-graphite/70 mt-1 max-w-sm text-sm">
+                Thử một từ khóa ngắn hơn.
+              </p>
+              <Button
+                variant="outline"
+                className="border-ink/20 text-ink mt-5 h-10 px-4"
+                onClick={() => setSearchQuery('')}
               >
-                <TabsList className="w-full rounded-lg bg-transparent p-2">
-                  {['all', 'Chốt đề', 'Bản nháp'].map((item) => (
-                    <TabsTrigger
-                      key={item}
-                      value={item}
-                      className="w-1/3 text-xs font-bold data-[state=active]:border data-[state=active]:border-teal-400 data-[state=active]:bg-teal-200/30 data-[state=active]:text-teal-800"
+                <X />
+                Xóa tìm kiếm
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-graphite mt-5 font-semibold">
+                Bạn chưa có đề thi nào
+              </p>
+              <p className="text-graphite/70 mt-1 max-w-sm text-sm">
+                Ráp đề từ câu hỏi trong ngân hàng, hoặc nhập nguyên một đề từ
+                tệp PDF.
+              </p>
+              <Button
+                className="bg-ink hover:bg-ink/90 mt-5 h-10 px-4 text-white"
+                onClick={onCreate}
+              >
+                <Plus />
+                Tạo đề thi
+              </Button>
+            </>
+          )}
+        </div>
+      ) : (
+        <Table className="max-md:block md:min-w-200 md:table-fixed">
+          <TableHeader className="max-md:hidden">
+            <TableRow className="border-ink/10 hover:bg-transparent">
+              <TableHead className="text-graphite/60 h-11 pl-5 text-xs font-medium">
+                Đề thi
+              </TableHead>
+              <TableHead className="text-graphite/60 h-11 w-52 text-xs font-medium">
+                Số câu theo cấu trúc đề
+              </TableHead>
+              <TableHead className="text-graphite/60 h-11 w-28 text-xs font-medium">
+                Thời gian
+              </TableHead>
+              <TableHead className="text-graphite/60 h-11 w-48 text-xs font-medium">
+                Phòng thi đang dùng
+              </TableHead>
+              <TableHead className="h-11 w-40 pr-5">
+                <span className="sr-only">Thao tác</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="max-md:block">
+            {isPending
+              ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
+                  <TableRow
+                    key={i}
+                    className="border-ink/5 hover:bg-transparent max-md:block"
+                  >
+                    <TableCell colSpan={5} className="px-5 py-5 max-md:block">
+                      <div className="flex animate-pulse items-center gap-4">
+                        <div className="bg-ink/8 size-10 rounded-lg" />
+                        <div className="flex-1 space-y-2">
+                          <div className="bg-ink/8 h-3 w-1/2 rounded" />
+                          <div className="bg-ink/8 h-3 w-1/4 rounded" />
+                        </div>
+                        <div className="bg-ink/8 h-3 w-40 rounded" />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              : exams.map((exam) => {
+                  const subject = getSubjectPaths(exam.subject);
+                  const SubjectIcon = subject.icon;
+                  const subjectName =
+                    subject === DEFAULT_SUBJECT_PATHS
+                      ? exam.subject
+                      : subject.name;
+                  const rooms = (exam.roomCodes ?? []).filter(
+                    (code): code is string => Boolean(code)
+                  );
+                  const createdAt = formatDate(exam.createdAt);
+                  return (
+                    <TableRow
+                      key={exam.id}
+                      className="border-ink/5 hover:bg-sheet/60 max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-4 max-md:p-4 max-md:[grid-template-areas:'exam_exam'_'meter_meter'_'duration_rooms'_'actions_actions']"
                     >
-                      {item === 'all' && 'Tất cả'}
-                      {item === 'Chốt đề' && 'Đề hoàn thành'}
-                      {item === 'Bản nháp' && 'Đề nháp'}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            </div>
+                      <TableCell className="py-4 pl-5 whitespace-normal max-md:p-0 max-md:[grid-area:exam]">
+                        <div className="flex items-start gap-3">
+                          <span className="bg-sheet text-ink flex size-10 shrink-0 items-center justify-center rounded-lg">
+                            <SubjectIcon
+                              aria-hidden="true"
+                              className="size-5"
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-graphite leading-snug font-semibold">
+                              {exam.title}
+                            </p>
+                            <p className="text-graphite/60 mt-0.5 text-xs">
+                              {subjectName}
+                              {createdAt && `, tạo ngày ${createdAt}`}
+                            </p>
+                            {exam.description && (
+                              <p className="text-graphite/70 mt-1 line-clamp-1 text-sm">
+                                {exam.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-4 max-md:p-0 max-md:[grid-area:meter]">
+                        <StructureMeter
+                          subject={exam.subject}
+                          count={exam.questionCount}
+                          className="max-md:w-full"
+                        />
+                      </TableCell>
+                      <TableCell className="text-graphite py-4 text-sm tabular-nums max-md:p-0 max-md:[grid-area:duration]">
+                        <span className="text-graphite/60 md:hidden">
+                          Thời gian:{' '}
+                        </span>
+                        {exam.duration} phút
+                      </TableCell>
+                      <TableCell className="py-4 whitespace-normal max-md:justify-self-end max-md:p-0 max-md:[grid-area:rooms]">
+                        {rooms.length === 0 ? (
+                          <span className="text-graphite/50 text-sm">
+                            Chưa dùng
+                          </span>
+                        ) : (
+                          <ul
+                            aria-label="Mã phòng thi"
+                            className="flex flex-wrap items-center gap-1.5 max-md:justify-end"
+                          >
+                            {rooms.slice(0, MAX_ROOM_CHIPS).map((code) => (
+                              <li
+                                key={code}
+                                className="border-ink/20 text-ink rounded-md border px-2 py-0.5 text-xs font-semibold tracking-wide tabular-nums"
+                              >
+                                {code}
+                              </li>
+                            ))}
+                            {rooms.length > MAX_ROOM_CHIPS && (
+                              <li
+                                className="text-graphite/60 px-1 py-0.5 text-xs"
+                                title={rooms.slice(MAX_ROOM_CHIPS).join(', ')}
+                              >
+                                +{rooms.length - MAX_ROOM_CHIPS} phòng
+                              </li>
+                            )}
+                          </ul>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-4 pr-5 text-right max-md:p-0 max-md:[grid-area:actions]">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="border-ink/20 text-ink hover:bg-ink/5 max-md:w-full"
+                          onClick={() => onViewQuestions(exam)}
+                        >
+                          <ListChecks />
+                          Xem câu hỏi
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+          </TableBody>
+        </Table>
+      )}
+
+      {!isPending && totalExams > 0 && (
+        <nav
+          aria-label="Phân trang"
+          className="border-ink/10 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3"
+        >
+          <p className="text-graphite/70 text-sm tabular-nums">
+            {from}–{to} trong {totalExams.toLocaleString('vi-VN')} đề
+          </p>
+          <div className="flex items-center gap-1">
             <Button
-              onClick={() => setIsAddExamOpen(true)}
-              className="h-11 shrink-0 rounded-2xl bg-orange-500 px-5 font-bold text-white shadow-sm transition-all hover:bg-orange-600"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Trang trước"
+              disabled={page <= 1}
+              onClick={() => handleChangePage(page - 1)}
             >
-              <CirclePlus className="mr-2 h-5 w-5" />
-              Thêm đề thi mới
+              <ChevronLeft />
+            </Button>
+            <span className="text-graphite min-w-20 text-center text-sm tabular-nums">
+              Trang {page}/{totalPages}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Trang sau"
+              disabled={page >= totalPages}
+              onClick={() => handleChangePage(page + 1)}
+            >
+              <ChevronRight />
             </Button>
           </div>
-        </div>
-        {/* Table */}
-        <div className="mt-6 overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow className="border-b border-slate-200 hover:bg-transparent">
-                <TableHead className="px-4 pb-4 text-center text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Đề thi/Môn học
-                </TableHead>
-                <TableHead className="px-4 pb-4 text-center text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Thời lượng
-                </TableHead>
-                <TableHead className="px-4 pb-4 text-center text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Số câu hỏi
-                </TableHead>
-                <TableHead className="px-4 pb-4 text-center text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Trạng thái
-                </TableHead>
-                <TableHead className="px-4 pb-4 text-center text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Các phòng thi đang sử dụng
-                </TableHead>
-                <TableHead className="px-4 pb-4 text-center text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Tác vụ quản lý
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isPending && (
-                <TableRow>
-                  <TableCell colSpan={6} className="h-24 py-4 text-center">
-                    Đang tải...
-                  </TableCell>
-                </TableRow>
-              )}
-              {exams.map((exam) => (
-                <TableRow
-                  key={exam.id}
-                  className="border-b border-slate-100 transition-colors hover:bg-slate-50/50"
-                >
-                  <TableCell className="py-4 pr-4 pl-2 text-center text-sm font-medium text-slate-700">
-                    <h2 className="font-bold">{exam.title}</h2>
-                    <Badge
-                      variant="outline"
-                      className="mt-1 text-xs text-slate-300/70"
-                    >
-                      {exam.subject}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-600">
-                    {exam.duration} phút
-                  </TableCell>
-                  <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-600">
-                    {exam.questionCount} câu
-                  </TableCell>
-                  <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-700">
-                    {exam.status === 'Chốt đề' ? 'Chốt đề' : 'Bản nháp'}
-                  </TableCell>
-                  <TableCell className="px-4 py-4 text-center text-sm font-medium text-slate-700">
-                    {(exam.roomCodes ?? []).filter(Boolean).length === 0
-                      ? 'Chưa có phòng thi nào sử dụng'
-                      : exam.roomCodes.filter(Boolean).join(', ')}
-                  </TableCell>
-                  <TableCell className="py-4 pr-2 pl-4 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        title="Xem & gỡ câu hỏi trong đề"
-                        onClick={() => onViewQuestions(exam)}
-                      >
-                        <ListChecks className="h-4 w-4" />
-                      </Button>
-                      <ConfirmPopover
-                        title="Delete this question?"
-                        description="This action cannot be undone"
-                        onConfirm={() => {}}
-                        confirmText="Yes, delete"
-                        confirmVariant="destructive"
-                        cancelText="No"
-                        side="left"
-                      >
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-9 w-9 rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </ConfirmPopover>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        {!isPending && totalExams > 0 && (
-          // Pagination and total exams display
-          <div className="mt-6 flex flex-col items-center justify-between gap-4 border-b border-slate-100 pt-4 sm:flex-row">
-            <div className="text-xs text-slate-500">
-              Hiển thị{' '}
-              <span className="font-semibold text-slate-700">
-                {exams.length}
-              </span>{' '}
-              /
-              <span className="font-semibold text-slate-700">{totalExams}</span>{' '}
-              đề thi
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 rounded-lg"
-                disabled={(params.page || 1) <= 1}
-                onClick={() => handleChangePage((params.page || 1) - 1)}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="text-xs font-medium text-slate-600">
-                Trang {params.page || 1} / {totalPages}
-              </span>
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 rounded-lg"
-                disabled={(params.page || 1) >= totalPages}
-                onClick={() => handleChangePage((params.page || 1) + 1)}
-              >
-                <ChevronRight className="h-4 w-4 rotate-180" />
-              </Button>
-            </div>
-          </div>
-        )}
-      </Card>
-    </>
+        </nav>
+      )}
+    </section>
   );
 };
+
+/** Tờ đề trống: vài dòng kẻ và một hàng ô chưa tô. */
+function EmptyPaper() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 64 80"
+      className="text-ink/25 h-16 w-13"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <rect x="4" y="4" width="56" height="72" rx="6" />
+      <path d="M16 20h32M16 30h24" />
+      {[0, 1, 2, 3].map((i) => (
+        <circle key={i} cx={18 + i * 9.5} cy={52} r={3.5} />
+      ))}
+    </svg>
+  );
+}
