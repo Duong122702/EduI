@@ -78,6 +78,26 @@ export function PartMeter({
   className,
 }: PartMeterProps) {
   const over = count - part.limit;
+  // Dạng câu không có trong cấu trúc đề của môn (vd. Đúng/Sai trong đề Tiếng Anh).
+  if (part.limit === 0) {
+    return (
+      <div className={className}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h3
+            id={headingId}
+            className="font-display text-graphite text-sm font-semibold"
+          >
+            Phần {part.numeral}. {part.name}
+          </h3>
+          <p className="text-sm tabular-nums">
+            <span className="text-graphite font-semibold">{count}</span>
+            <span className="text-graphite/60"> câu</span>
+            <span className="text-pen ml-1.5 text-xs">ngoài cấu trúc đề</span>
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={className}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">

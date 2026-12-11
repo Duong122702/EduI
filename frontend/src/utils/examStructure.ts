@@ -11,7 +11,7 @@ export interface ExamPart {
   limit: number;
 }
 
-const PART_NAMES: Record<QuestionTypeValue, string> = {
+export const PART_NAMES: Record<QuestionTypeValue, string> = {
   [QUESTION_TYPE.MULTIPLE_CHOICE]: 'Trắc nghiệm nhiều lựa chọn',
   [QUESTION_TYPE.TRUE_FALSE]: 'Trắc nghiệm đúng sai',
   [QUESTION_TYPE.SHORT_ANSWER]: 'Trả lời ngắn',
