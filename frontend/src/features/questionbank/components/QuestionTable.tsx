@@ -31,7 +31,7 @@ import { useDeleteQuestion } from '@/hooks/Question/useDeleteQuestion';
 import { ConfirmPopover } from '@/components/shared/confirmPopover';
 import { QUESTION_TYPES, SUBJECTS_IN_EXAM } from '@/constants/examConfig';
 import { QUESTION_LEVELS } from '@/constants/levelScale';
-import { DEFAULT_SUBJECT_PATHS, SUBJECT_PATHS } from '@/constants/subjectPaths';
+import { getSubjectPaths } from '@/constants/subjectPaths';
 import { LevelPips } from './LevelPips';
 import { cn } from '@/lib/utils';
 
@@ -74,13 +74,6 @@ const FILTERS: {
       .concat({ value: PASSAGE, label: 'Đoạn văn chung' }),
   },
 ];
-
-const subjectConfig = (subject: string) => {
-  const key = Object.keys(SUBJECT_PATHS).find(
-    (k) => k.toLowerCase() === subject?.toLowerCase()
-  );
-  return key ? SUBJECT_PATHS[key] : DEFAULT_SUBJECT_PATHS;
-};
 
 const SKELETON_ROWS = 5;
 
@@ -279,7 +272,7 @@ export const QuestionTable = ({
                   </TableRow>
                 ))
               : questions.map((question) => {
-                  const subject = subjectConfig(question.subject);
+                  const subject = getSubjectPaths(question.subject);
                   const SubjectIcon = subject.icon;
                   return (
                     <TableRow
