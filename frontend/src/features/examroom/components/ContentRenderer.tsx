@@ -1,5 +1,16 @@
 import { BlockMath, InlineMath } from 'react-katex';
 import { MixedContent } from '@/components/ui/MixedContent';
+import { cn } from '@/lib/utils';
+import { splitLatexContent } from '@/utils/latexContent';
+/**
+ * Không có ký hiệu LaTeX (\ ^ _ { }) và có ít nhất hai từ liền nhau -> là câu
+ * chữ, không phải công thức. Biểu thức ngắn như "x + 1" vẫn hiển thị bằng KaTeX.
+ * Chỗ trống điền từ "___" không tính là chỉ số dưới.
+ */
+const isPlainProse = (text: string) =>
+  !/[\\^_{}]/.test(text.replace(/_{2,}/g, '')) &&
+  /\p{L}{2,}\s+\p{L}{2,}/u.test(text);
+
 interface ContentRendererProps {
   content: string;
   block?: boolean;
@@ -21,60 +32,48 @@ export const ContentRenderer = ({
       return <MixedContent content={text} className="whitespace-pre-line" />;
     }
 
-    // 1. Kiểm tra nhanh: Nếu chuỗi KHÔNG chứa \text{...}
-    // thì render toàn bộ là công thức như bình thường
-    if (!text.includes('\\text{')) {
-      return block ? (
+    // Văn bản thường (vd. câu tiếng Anh, đoạn văn đọc hiểu) không có ký hiệu
+    // LaTeX nào: đưa vào KaTeX sẽ mất dấu cách và in nghiêng cả câu.
+    if (isPlainProse(text)) {
+      return <span className="whitespace-pre-line">{text}</span>;
+    }
+
+    // Nội dung nhập bằng MathInput: chữ trong \text{...} xen công thức.
+    const segments = splitLatexContent(text);
+    if (block && segments.length === 1 && segments[0].type === 'math') {
+      return (
         <BlockMath
-          math={text}
-          renderError={(error) => (
-            <span className="font-medium text-red-500">{error.message}</span>
-          )}
-        />
-      ) : (
-        <InlineMath
-          math={text}
-          renderError={(error) => (
-            <span className="font-medium text-red-500">{error.message}</span>
-          )}
+          math={segments[0].value}
+          renderError={() => <span>{segments[0].value}</span>}
         />
       );
     }
-
-    // 2. Nếu có \text{...}, tiến hành tách chuỗi
-    const parts = text.split(/\\text\{([^}]*)\}/g);
-
-    return parts.map((part, index) => {
-      if (!part) return null;
-
-      if (index % 2 === 0) {
-        // Phần Toán học (KaTeX)
-        return (
-          <InlineMath
-            key={index}
-            math={part}
-            renderError={() => (
-              // MẸO XỬ LÝ CHỮ "Đạo":
-              // Khi gặp chữ tiếng Việt nằm ngoài \text{} (gây lỗi KaTeX),
-              // thay vì báo lỗi đỏ, ta tự động in nó ra như một đoạn text bình thường.
-              <span className="mx-1">{part}</span>
-            )}
-          />
-        );
-      } else {
-        // Phần Chữ bình thường (bên trong \text{})
-        return (
-          <span key={index} className="mx-1">
-            {part}
-          </span>
-        );
-      }
-    });
+    return segments.map((seg, index) =>
+      seg.type === 'text' ? (
+        <span key={index} className="whitespace-pre-line">
+          {seg.value}
+        </span>
+      ) : (
+        <InlineMath
+          key={index}
+          math={seg.value}
+          // Công thức lỗi cú pháp: hiện nguyên văn thay vì báo lỗi đỏ.
+          renderError={() => <span>{seg.value}</span>}
+        />
+      )
+    );
   };
 
   const Wrapper = (block ? 'div' : 'span') as keyof JSX.IntrinsicElements;
   return (
-    <Wrapper className={`text-gray-800 ${className}`}>
+    <Wrapper
+      className={cn(
+        'text-gray-800',
+        // Công thức dài hơn khung -> cuộn ngang trong khung thay vì tràn ra ngoài.
+        block && 'math-scroll block',
+        className
+      )}
+    >
       {content && renderParsedContent(content)}
       {/* 2. Hiển thị phần ảnh (nếu có) */}
       {imageUrl &&

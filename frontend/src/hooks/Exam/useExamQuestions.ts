@@ -3,9 +3,7 @@ import {
   getExamQuestionsApi,
   removeQuestionFromExamApi,
 } from '@/api/exam/examQuestions.api';
-
-// axiosClient đã bóc lỗi thành body của backend: { success, error: { code, message } }
-type ApiError = { error?: { code?: string; message?: string }; message?: string };
+import { apiErrorMessage } from '@/utils/apiErrorMessage';
 
 export const useExamQuestions = (examId: string | null) => {
   const query = useQuery({
@@ -13,7 +11,11 @@ export const useExamQuestions = (examId: string | null) => {
     queryFn: () => getExamQuestionsApi(examId as string),
     enabled: !!examId,
   });
-  return { data: query.data?.data.data, isPending: query.isPending, error: query.error };
+  return {
+    data: query.data?.data.data,
+    isPending: query.isPending,
+    error: query.error,
+  };
 };
 
 export const useRemoveQuestionFromExam = (examId: string | null) => {
@@ -25,8 +27,7 @@ export const useRemoveQuestionFromExam = (examId: string | null) => {
       queryClient.invalidateQueries({ queryKey: ['exam-questions', examId] });
       queryClient.invalidateQueries({ queryKey: ['exams'] }); // cập nhật số câu ở bảng đề
     },
-    onError: (error: ApiError) => {
-      alert(error?.error?.message || error?.message || 'Không gỡ được câu hỏi khỏi đề');
-    },
+    // Thông báo lỗi do ExamQuestionsSheet hiển thị ngay trong tấm câu hỏi.
+    onError: (error) => console.error(apiErrorMessage(error) ?? error),
   });
 };

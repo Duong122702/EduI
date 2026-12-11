@@ -70,7 +70,7 @@ export function QuestionAnswerView({
               <span className="text-graphite/60 w-5 shrink-0 font-semibold">
                 {STATEMENT_LABEL[key]})
               </span>
-              <div className="text-graphite min-w-0 flex-1">
+              <div className="text-graphite math-scroll min-w-0 flex-1">
                 <MixedContent content={opt.content ?? ''} />
                 {optionImage(opt) && (
                   <img
@@ -124,7 +124,7 @@ export function QuestionAnswerView({
             </span>
             <div
               className={cn(
-                'min-w-0 pt-0.5',
+                'math-scroll min-w-0 flex-1 pt-0.5',
                 isCorrect ? 'text-graphite font-medium' : 'text-graphite/80'
               )}
             >

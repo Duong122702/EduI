@@ -152,6 +152,24 @@ html {
   }
 }
 
+/* Công thức dài hơn khung: cuộn ngang trong khung thay vì tràn ra ngoài. */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.125rem;
+}
+
+/* Khung chứa nội dung câu hỏi có công thức. Phần đệm phải chứa khoảng cách sau
+   dấu "+" ở chỗ KaTeX xuống dòng, để không hiện thanh cuộn vì vài pixel. */
+@layer components {
+  .math-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-right: 0.3em;
+  }
+}
+
 /* Phiếu trả lời trên trang chủ: tô ô lần lượt, rồi chấm điểm bằng mực đỏ.
    Trạng thái tĩnh là trạng thái cuối, nên khi tắt chuyển động vẫn hiển thị đủ. */
 @keyframes sheet-fill {
