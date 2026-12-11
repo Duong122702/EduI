@@ -14,8 +14,7 @@ import type { ExtractedQuestion } from '@/api/exam/extractExamPdf.api';
 import type { GetQuestionsParams } from '@/schemas/payload/questionParamPayload.type';
 import { AlertCircle, FileUp, Loader2, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-
-const MAX_PDF_MB = 5;
+import { MAX_PDF_MB } from '@/constants/upload';
 
 function QuestionBank() {
   const [isOpen, setIsOpen] = useState(false);

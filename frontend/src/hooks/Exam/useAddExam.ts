@@ -1,7 +1,7 @@
 import { addExamApi } from '@/api/exam/addExam.api';
 import type { addExamFormSchemaType } from '@/features/examroom/schemas/AddExamForm.schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AxiosError } from 'axios';
+import { apiErrorMessage } from '@/utils/apiErrorMessage';
 
 export const useAddExam = () => {
   const queryClient = useQueryClient();
@@ -11,10 +11,9 @@ export const useAddExam = () => {
       //toast
       queryClient.invalidateQueries({ queryKey: ['exams'] });
     },
-    onError: (error: AxiosError<{ message?: string }>) => {
-      const errorMessage = error.response?.data.message || 'Có lỗi xảy ra';
-      console.log(errorMessage);
-      //toast
+    // Màn hình tạo đề tự hiển thị lỗi; ở đây chỉ ghi lại để tiện gỡ lỗi.
+    onError: (error) => {
+      console.error(apiErrorMessage(error) ?? error);
     },
   });
 };

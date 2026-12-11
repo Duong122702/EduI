@@ -1,10 +1,20 @@
 import * as yup from 'yup';
+
+export const MIN_DURATION = 5;
+export const MAX_DURATION = 300;
+
 export const addExamFormSchema = yup.object().shape({
-  title: yup.string().required('Tên đề thi là bắt buộc'),
+  title: yup.string().trim().required('Đặt tên cho đề thi.'),
   description: yup.string().optional(),
-  duration: yup.number().required('Thời gian làm bài là bắt buộc').min(50),
-  subject: yup.string().required('Môn học là bắt buộc'),
-  status: yup.string().required('Trạng thái là bắt buộc'),
+  duration: yup
+    .number()
+    .typeError('Nhập thời gian làm bài bằng số phút.')
+    .required('Nhập thời gian làm bài.')
+    .integer('Thời gian làm bài tính theo phút chẵn.')
+    .min(MIN_DURATION, `Thời gian làm bài ít nhất ${MIN_DURATION} phút.`)
+    .max(MAX_DURATION, `Thời gian làm bài tối đa ${MAX_DURATION} phút.`),
+  subject: yup.string().required('Chọn môn học của đề.'),
+  status: yup.string().required(),
   question_ids: yup.array().of(yup.string().optional()),
   extraction_id: yup.string().optional().nullable(),
   extracted_questions: yup.array().optional().nullable(),

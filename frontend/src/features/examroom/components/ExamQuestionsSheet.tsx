@@ -32,7 +32,10 @@ function buildGroups(questions: ExamQuestion[]): Group[] {
   const groups: Group[] = [];
   for (const q of questions) {
     if (q.isPassage) {
-      groups.push({ head: q, children: questions.filter((c) => c.parentId === q.id) });
+      groups.push({
+        head: q,
+        children: questions.filter((c) => c.parentId === q.id),
+      });
     } else if (!q.parentId || !ids.has(q.parentId)) {
       groups.push({ head: q, children: [] });
     }
@@ -40,7 +43,10 @@ function buildGroups(questions: ExamQuestion[]): Group[] {
   return groups;
 }
 
-export function ExamQuestionsSheet({ exam, onOpenChange }: ExamQuestionsSheetProps) {
+export function ExamQuestionsSheet({
+  exam,
+  onOpenChange,
+}: ExamQuestionsSheetProps) {
   const examId = exam?.id ?? null;
   const { data, isPending } = useExamQuestions(examId);
   const { mutate: removeQuestion, isPending: isRemoving } =
@@ -64,13 +70,16 @@ export function ExamQuestionsSheet({ exam, onOpenChange }: ExamQuestionsSheetPro
 
   const countByType = QUESTION_TYPE_LIST.map((type) => ({
     type,
-    count: questions.filter((q) => !q.isPassage && q.questionType === type).length,
+    count: questions.filter((q) => !q.isPassage && q.questionType === type)
+      .length,
   })).filter((x) => x.count > 0);
 
   const removeButton = (question: ExamQuestion, description: string) =>
     !locked && (
       <ConfirmPopover
-        title={question.isPassage ? 'Gỡ đoạn văn khỏi đề?' : 'Gỡ câu hỏi khỏi đề?'}
+        title={
+          question.isPassage ? 'Gỡ đoạn văn khỏi đề?' : 'Gỡ câu hỏi khỏi đề?'
+        }
         description={description}
         onConfirm={() => removeQuestion(question.id)}
         confirmText="Gỡ khỏi đề"
@@ -114,7 +123,12 @@ export function ExamQuestionsSheet({ exam, onOpenChange }: ExamQuestionsSheetPro
           )}
           {removeButton(q, description)}
         </div>
-        <ContentRenderer content={q.content} block imageUrl={q.imageUrl} className="text-sm" />
+        <ContentRenderer
+          content={q.content}
+          block
+          imageUrl={q.imageUrl}
+          className="text-sm"
+        />
         <QuestionAnswerView
           questionType={q.questionType}
           options={q.options}
@@ -127,7 +141,10 @@ export function ExamQuestionsSheet({ exam, onOpenChange }: ExamQuestionsSheetPro
 
   return (
     <Sheet open={!!exam} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto p-4 sm:max-w-2xl">
+      <SheetContent
+        side="right"
+        className="w-full overflow-y-auto p-4 sm:max-w-2xl"
+      >
         <SheetHeader className="border-b pb-4 text-left">
           <SheetTitle className="text-lg font-bold text-slate-800">
             {exam?.title}
@@ -145,8 +162,8 @@ export function ExamQuestionsSheet({ exam, onOpenChange }: ExamQuestionsSheetPro
         {locked && (
           <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Đề đang được dùng trong phòng thi {data?.roomCodes.join(', ')} nên không thể gỡ
-            câu hỏi.
+            Đề đang được dùng trong phòng thi {data?.roomCodes.join(', ')} nên
+            không thể gỡ câu hỏi.
           </div>
         )}
 
