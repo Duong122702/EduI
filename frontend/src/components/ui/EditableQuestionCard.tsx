@@ -374,7 +374,7 @@ export function EditableQuestionCard({
         </Button>
       </div>
 
-      <div className="text-graphite text-sm leading-relaxed whitespace-pre-line">
+      <div className="text-graphite math-scroll text-sm leading-relaxed whitespace-pre-line">
         <MixedContent content={question.content} />
       </div>
       {question.imageUrl && (
@@ -395,7 +395,7 @@ export function EditableQuestionCard({
       )}
 
       {question.explanation && (
-        <div className="bg-sheet text-graphite/80 mt-3 rounded-lg px-3 py-2 text-[13px] leading-relaxed">
+        <div className="bg-sheet text-graphite/80 math-scroll mt-3 rounded-lg px-3 py-2 text-[13px] leading-relaxed">
           <span className="text-graphite font-medium">Lời giải: </span>
           <MixedContent content={question.explanation} />
         </div>
