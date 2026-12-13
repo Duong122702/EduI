@@ -15,15 +15,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Pagination } from '@/components/shared/Pagination';
 import type { GetQuestionsParams } from '@/schemas/payload/questionParamPayload.type';
 import type { QuestionTableProps } from '@/types/QuestionType/questionTableProps.type';
 import { ContentRenderer } from '@/features/examroom/components/ContentRenderer';
@@ -371,29 +364,11 @@ export const QuestionTable = ({
           <p className="text-graphite/70 text-sm tabular-nums">
             {from}–{to} trong {total.toLocaleString('vi-VN')} câu
           </p>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Trang trước"
-              disabled={page <= 1}
-              onClick={() => handlePageChange(page - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <span className="text-graphite min-w-20 text-center text-sm tabular-nums">
-              Trang {page}/{totalPages}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Trang sau"
-              disabled={page >= totalPages}
-              onClick={() => handlePageChange(page + 1)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
         </nav>
       )}
     </section>
