@@ -14,14 +14,8 @@ import {
 } from '@/constants/subjectPaths';
 import type { Exam } from '@/Models/exams.model';
 import type { ExamParamPayload } from '@/schemas/payload/examParamPayload.type';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ListChecks,
-  Plus,
-  Search,
-  X,
-} from 'lucide-react';
+import { ListChecks, Plus, Search, X } from 'lucide-react';
+import { Pagination } from '@/components/shared/Pagination';
 import { StructureMeter } from './StructureMeter';
 
 interface ExamRoomTableProps {
@@ -294,29 +288,11 @@ export const ExamRoomTable = ({
           <p className="text-graphite/70 text-sm tabular-nums">
             {from}–{to} trong {totalExams.toLocaleString('vi-VN')} đề
           </p>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Trang trước"
-              disabled={page <= 1}
-              onClick={() => handleChangePage(page - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <span className="text-graphite min-w-20 text-center text-sm tabular-nums">
-              Trang {page}/{totalPages}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Trang sau"
-              disabled={page >= totalPages}
-              onClick={() => handleChangePage(page + 1)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={handleChangePage}
+          />
         </nav>
       )}
     </section>
