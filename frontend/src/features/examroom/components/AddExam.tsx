@@ -7,6 +7,7 @@ import {
   FileText,
   FileUp,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -45,6 +46,9 @@ import {
 import { ExamPartSection } from './ExamPartSection';
 import { PartMeter, StructureMeter } from './StructureMeter';
 import { QuestionPickerDialog } from './QuestionPickerDialog';
+import { AutoPickDialog } from './AutoPickDialog';
+import { AutoPickReport } from './AutoPickReport';
+import type { AutoPickResult } from '@/api/exam/autoPick.api';
 import { SubjectPicker } from './SubjectPicker';
 
 interface AddExamProps {
@@ -118,6 +122,10 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
   const [pdfName, setPdfName] = useState('');
   const [pdfError, setPdfError] = useState('');
   const [unknownSubject, setUnknownSubject] = useState('');
+  const [autoPickOpen, setAutoPickOpen] = useState(false);
+  const [autoPickReport, setAutoPickReport] = useState<
+    AutoPickResult['parts'] | null
+  >(null);
 
   const subject = form.watch('subject');
   const parts = useMemo(() => examParts(subject), [subject]);
@@ -140,7 +148,10 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
     : picked.length;
 
   const handleSubjectChange = (value: string) => {
-    if (value !== subject) setPicked([]);
+    if (value !== subject) {
+      setPicked([]);
+      setAutoPickReport(null);
+    }
     setUnknownSubject('');
     form.setValue('subject', value, { shouldValidate: true });
   };
@@ -198,6 +209,7 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
   const resetAll = () => {
     form.reset(defaultFormValues);
     setPicked([]);
+    setAutoPickReport(null);
     setExtraction(null);
     setPdfError('');
     setUnknownSubject('');
@@ -441,21 +453,35 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
                 tabIndex={-1}
               />
               {!extraction && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="border-ink/20 text-ink hover:bg-ink/5 h-9 bg-white"
-                  disabled={isExtracting}
-                  title={`Tệp PDF tối đa ${MAX_PDF_MB} MB`}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {isExtracting ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <FileUp />
+                <div className="flex flex-wrap gap-2">
+                  {parts.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="border-ink/20 text-ink hover:bg-ink/5 h-9 bg-white"
+                      disabled={isExtracting}
+                      onClick={() => setAutoPickOpen(true)}
+                    >
+                      <Sparkles />
+                      Tự động chọn câu
+                    </Button>
                   )}
-                  {isExtracting ? 'Đang đọc PDF…' : 'Nhập cả đề từ PDF'}
-                </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="border-ink/20 text-ink hover:bg-ink/5 h-9 bg-white"
+                    disabled={isExtracting}
+                    title={`Tệp PDF tối đa ${MAX_PDF_MB} MB`}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {isExtracting ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <FileUp />
+                    )}
+                    {isExtracting ? 'Đang đọc PDF…' : 'Nhập cả đề từ PDF'}
+                  </Button>
+                </div>
               )}
             </div>
 
@@ -543,15 +569,24 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
                 </p>
               </div>
             ) : (
-              parts.map((part) => (
-                <ExamPartSection
-                  key={part.type}
-                  part={part}
-                  questions={pickedByType(part.type)}
-                  onPick={() => setPickerPart(part)}
-                  onRemove={togglePicked}
-                />
-              ))
+              <>
+                {autoPickReport && (
+                  <AutoPickReport
+                    parts={autoPickReport}
+                    examParts={parts}
+                    onClose={() => setAutoPickReport(null)}
+                  />
+                )}
+                {parts.map((part) => (
+                  <ExamPartSection
+                    key={part.type}
+                    part={part}
+                    questions={pickedByType(part.type)}
+                    onPick={() => setPickerPart(part)}
+                    onRemove={togglePicked}
+                  />
+                ))}
+              </>
             )}
           </section>
         </form>
@@ -564,6 +599,18 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
         part={pickerPart}
         selected={pickerPart ? pickedByType(pickerPart.type) : []}
         onToggle={togglePicked}
+      />
+
+      <AutoPickDialog
+        open={autoPickOpen}
+        onOpenChange={setAutoPickOpen}
+        subject={subject}
+        parts={parts}
+        pickedCount={picked.length}
+        onPicked={(result) => {
+          setPicked(result.questions);
+          setAutoPickReport(result.parts);
+        }}
       />
     </div>
   );

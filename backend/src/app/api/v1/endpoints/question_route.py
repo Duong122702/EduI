@@ -99,6 +99,22 @@ async def get_most_subject_route(
     return APIResponse(data=result, message="Lấy môn học nhiều nhất thành công")
 
 
+@router.get(
+    "/topics",
+    response_model=APIResponse[list[str]],
+    status_code=status.HTTP_200_OK,
+)
+async def get_topics_route(
+    teacher: Annotated[User, Depends(get_current_teacher)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    subject: str | None = Query(
+        default=None, description="Chỉ lấy chủ đề của môn này (bỏ trống: tất cả)"
+    ),
+) -> APIResponse[list[str]]:
+    topics = await question_service.get_topics(db, subject=subject)
+    return APIResponse(data=topics, message="Lấy danh sách chủ đề thành công")
+
+
 @router.post(
     "/extract-pdf",
     response_model=APIResponse[ExtractionResponse],

@@ -1,7 +1,9 @@
 from dataclasses import asdict, dataclass
 
 from fastapi import Form
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from src.app.utils.topics import normalize_topic
 
 
 class QuestionUpdateSchema(BaseModel):
@@ -27,6 +29,12 @@ class QuestionUpdateSchema(BaseModel):
     option_B_content: str | None = None
     option_C_content: str | None = None
     option_D_content: str | None = None
+
+    @field_validator("topic")
+    @classmethod
+    def _normalize_topic(cls, v: str | None) -> str | None:
+        # Gửi chuỗi rỗng = xoá hết chủ đề (normalize_topic trả về None).
+        return normalize_topic(v)
 
 
 @dataclass

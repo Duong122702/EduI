@@ -17,6 +17,7 @@ from src.app.schemas.question.response.MostSubjectResponse import (
 )
 from src.app.schemas.question.response.QuestionForm import QuestionCreateSchema
 from src.app.utils.storage import delete_file_from_supabase, upload_file_to_supabase
+from src.app.utils.topics import normalize_topic, split_topics
 
 
 def normalize_options(options: dict | None) -> dict | None:
@@ -118,7 +119,7 @@ class QuestionCRUD:
                 question_type=resolve_question_type(data.question_type)
                 or data.question_type,
                 source_label=data.source_label,
-                topic=data.topic,
+                topic=normalize_topic(data.topic),
                 level=data.level,
                 image_url=question_image_url,
                 is_passage=True,
@@ -176,7 +177,7 @@ class QuestionCRUD:
             question_type=resolve_question_type(data.question_type)
             or data.question_type,
             correct_answer=data.correct_answer or "",
-            topic=data.topic,
+            topic=normalize_topic(data.topic),
             explanation=data.explanation,
             image_url=question_image_url,
             options=options_data,
@@ -237,7 +238,7 @@ class QuestionCRUD:
                 score_weight=0 if is_passage else q_data.get("score_weight", 0.25),
                 explanation=q_data.get("explanation") or None,
                 source_label=q_data.get("source_label"),
-                topic=q_data.get("topic"),
+                topic=normalize_topic(q_data.get("topic")),
             )
             rows.append(row)
             if is_passage and q_data.get("temp_id"):
@@ -269,6 +270,21 @@ class QuestionCRUD:
         await db.commit()
 
         return [str(r.id) for r in rows]
+
+    async def get_topics_crud(
+        self, db: AsyncSession, subject: str | None = None
+    ) -> list[str]:
+        """Các chủ đề khác nhau đã có trong ngân hàng (lọc theo môn nếu có)."""
+        # Một câu có thể lưu nhiều chủ đề trong một chuỗi -> tách ra rồi gộp lại.
+        stmt = select(Questions.topic).where(Questions.topic.is_not(None)).distinct()
+        if subject:
+            stmt = stmt.where(Questions.subject == subject)
+        result = await db.execute(stmt)
+        topics: dict[str, str] = {}
+        for raw in result.scalars().all():
+            for topic in split_topics(raw):
+                topics.setdefault(topic.casefold(), topic)
+        return sorted(topics.values(), key=str.casefold)
 
     async def check_exist_question_by_id_crud(self, db: AsyncSession, id: UUID):
         stmt = select(exists().where(Questions.id == id))

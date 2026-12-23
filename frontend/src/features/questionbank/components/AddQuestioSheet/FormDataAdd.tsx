@@ -130,7 +130,11 @@ export const FormDataAdd = ({
                   name="subject"
                   uniqueSubjects={uniqueSubjects}
                 />
-                <TopicFormField control={form.control} name="topic" />
+                <TopicFormField
+                  control={form.control}
+                  name="topic"
+                  subject={form.watch('subject')}
+                />
               </div>
               <LevelFormField control={form.control} name="level" />
             </div>

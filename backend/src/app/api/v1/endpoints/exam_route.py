@@ -9,6 +9,7 @@ from src.app.core.database import get_db
 from src.app.core.exceptions import CustomAPIException
 from src.app.crud.crud_questions import QuestionCRUD
 from src.app.model.user import User
+from src.app.schemas.exam.auto_pick_schema import AutoPickRequest, AutoPickResponse
 from src.app.schemas.exam.create_exam_schema import CreateExamSchema
 from src.app.schemas.exam.exam_schema import ExamSchemaFilter
 from src.app.schemas.exam.response.exam_response import (
@@ -17,6 +18,7 @@ from src.app.schemas.exam.response.exam_response import (
 )
 from src.app.schemas.exam.response.extraction_response import ExtractionResponse
 from src.app.schemas.response import APIResponse
+from src.app.services.auto_pick_service import auto_pick_service
 from src.app.services.exam_service import (
     exam_service,
     require_subject,
@@ -55,6 +57,21 @@ async def extract_exam_pdf_route(
     file_bytes = await file.read()
     result = await extraction_service.extract_pdf(file_bytes)
     return APIResponse(data=result, message="Trích xuất đề thi thành công")
+
+
+@router.post(
+    "/auto-pick",
+    response_model=APIResponse[AutoPickResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def auto_pick_questions_route(
+    teacher: Annotated[User, Depends(get_current_teacher)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    data: AutoPickRequest,
+) -> APIResponse[AutoPickResponse]:
+    """Gợi ý bộ câu cho đề theo tỉ lệ mức độ và chủ đề; không tạo đề."""
+    result = await auto_pick_service.auto_pick(db, data)
+    return APIResponse(data=result, message="Tự động chọn câu hỏi thành công")
 
 
 @router.post("/create", response_model=APIResponse, status_code=status.HTTP_201_CREATED)
