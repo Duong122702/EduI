@@ -27,9 +27,49 @@ import { QUESTION_LEVELS } from '@/constants/levelScale';
 import { getSubjectPaths } from '@/constants/subjectPaths';
 import { LevelPips } from './LevelPips';
 import { cn } from '@/lib/utils';
+import { splitTopics } from '@/lib/topics';
 
 const ALL = 'all';
 const PASSAGE = 'passage';
+
+// Số thẻ chủ đề hiện trong ô; phần còn lại gộp vào thẻ "+N".
+const MAX_VISIBLE_TOPICS = 3;
+
+const topicTagClass =
+  'border-ink/10 bg-sheet text-graphite/80 rounded-md border px-1.5 py-0.5 text-[11px] leading-tight';
+
+function TopicTags({ topic }: { topic?: string | null }) {
+  const topics = splitTopics(topic);
+  if (topics.length === 0) return null;
+
+  const visible = topics.slice(0, MAX_VISIBLE_TOPICS);
+  const hidden = topics.slice(MAX_VISIBLE_TOPICS);
+
+  return (
+    <ul aria-label="Chủ đề" className="mt-1.5 flex flex-wrap gap-1">
+      {visible.map((t) => (
+        <li
+          key={t}
+          title={t}
+          className={cn(topicTagClass, 'max-w-full truncate')}
+        >
+          {t}
+        </li>
+      ))}
+      {hidden.length > 0 && (
+        <li
+          title={hidden.join(', ')}
+          className={cn(topicTagClass, 'font-medium')}
+        >
+          <span aria-hidden="true">+{hidden.length}</span>
+          <span className="sr-only">
+            và {hidden.length} chủ đề khác: {hidden.join(', ')}
+          </span>
+        </li>
+      )}
+    </ul>
+  );
+}
 
 type FilterKey = 'subject' | 'level' | 'question_type';
 
@@ -284,11 +324,7 @@ export const QuestionTable = ({
                             <p className="text-graphite text-sm font-medium whitespace-nowrap">
                               {question.subject || subject.name}
                             </p>
-                            {question.topic && (
-                              <p className="text-graphite/60 mt-0.5 line-clamp-2 text-xs">
-                                {question.topic}
-                              </p>
-                            )}
+                            <TopicTags topic={question.topic} />
                           </div>
                         </div>
                       </TableCell>

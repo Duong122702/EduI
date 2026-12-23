@@ -22,7 +22,9 @@ export const updateQuestionApi = async (
   if (questionData.question_image_file instanceof File) {
     formData.append('question_image', questionData.question_image_file);
   }
-  if (questionData.topic) formData.append('topic', questionData.topic);
+  // Luôn gửi chủ đề để xoá được khi bỏ chọn hết. FastAPI coi chuỗi rỗng là
+  // "không gửi" nên dùng dấu ngăn cách (danh sách rỗng); backend chuẩn hoá thành NULL.
+  formData.append('topic', questionData.topic || '-');
   if (questionData.explanation)
     formData.append('explanation', questionData.explanation);
   if (questionData.sourceLabel !== undefined)

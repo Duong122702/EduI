@@ -56,6 +56,11 @@ class QuestionService:
     ) -> MostSubjectResponse | None:
         return await QuestionCRUD().get_most_subject_crud(db=db)
 
+    async def get_topics(
+        self, db: AsyncSession, subject: str | None = None
+    ) -> list[str]:
+        return await QuestionCRUD().get_topics_crud(db, subject=subject)
+
     async def import_questions_from_pdf(
         self,
         db: Annotated[AsyncSession, Depends()],
