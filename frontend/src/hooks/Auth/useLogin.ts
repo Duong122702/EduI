@@ -1,13 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { loginAndFetchUserApi } from './useAuth';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { redirectTarget } from '../../utils/authRedirect';
 import type { CustomApiError } from '../../types/exception.type';
 import type { LoginPayload } from '../../schemas/payload/loginPayload.type';
 
 export const useLogin = () => {
   const loginSuccess = useAuthStore((state) => state.loginSuccess);
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
   return useMutation<
@@ -26,7 +28,7 @@ export const useLogin = () => {
         data.user.data,
         payload.isKeepLogin ?? false
       );
-      navigate('/dashboard', { replace: true });
+      navigate(redirectTarget(location.state), { replace: true });
     },
   });
 };

@@ -1,4 +1,9 @@
-import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  useLocation,
+} from 'react-router-dom';
 import { MainLayout } from './layouts/MainLayout';
 import Home from './pages/Home';
 import { useAuthStore, type UserRole } from './store/authStore';
@@ -10,6 +15,9 @@ import { Rooms } from './pages/Teacher/Rooms';
 import { RoomDetail } from './pages/Teacher/RoomDetail';
 import Overview from './pages/Dashboard/Overview';
 import { useSessionCheck } from './hooks/Auth/useSessionCheck';
+import { JoinRoom } from './pages/Student/JoinRoom';
+import { TakeExam } from './pages/Student/TakeExam';
+import { redirectTarget, type AuthRedirectState } from './utils/authRedirect';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[]; // Danh sách role được phép truy cập
@@ -18,11 +26,16 @@ interface ProtectedRouteProps {
 const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const role = useAuthStore((state) => state.user?.role);
+  const location = useLocation();
   // Trạng thái lưu ở trình duyệt có thể đã cũ: xác thực lại phiên với server
   useSessionCheck(isAuthenticated);
 
   if (!isAuthenticated) {
-    return <Navigate to="/auth" replace />;
+    // Nhớ trang đang mở (vd. link vào phòng thi giáo viên gửi) để đăng nhập xong quay lại.
+    const from: AuthRedirectState = {
+      from: location.pathname + location.search,
+    };
+    return <Navigate to="/auth" replace state={from} />;
   }
   if (allowedRoles && (!role || !allowedRoles.includes(role))) {
     return <Navigate to="/dashboard" replace />;
@@ -32,10 +45,11 @@ const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
 };
 const PublicOnlyRoute = () => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const location = useLocation();
 
   if (isAuthenticated) {
-    // Đã đăng nhập rồi mà cố vào /auth -> Đẩy sang /dashboard
-    return <Navigate to="/dashboard" replace />;
+    // Đã đăng nhập rồi mà cố vào /auth -> về trang định mở trước đó, hoặc /dashboard
+    return <Navigate to={redirectTarget(location.state)} replace />;
   }
 
   return <Outlet />;
@@ -101,6 +115,13 @@ export const router = createBrowserRouter([
 
           // Các Route dành cho Học viên (STUDENT)
           {
+            element: <ProtectedRoute allowedRoles={['student']} />,
+            children: [
+              { path: 'join', element: <JoinRoom /> },
+              { path: 'join/:roomCode', element: <JoinRoom /> },
+            ],
+          },
+          {
             path: 'schedule', // Khớp với NavItem to="/dashboard/schedule"
             //element: <ClassSchedule />,
           },
@@ -117,6 +138,11 @@ export const router = createBrowserRouter([
             //element: <Profile />,
           },
         ],
+      },
+      {
+        // Màn hình làm bài: toàn trang, không có sidebar
+        element: <ProtectedRoute allowedRoles={['student']} />,
+        children: [{ path: 'exam/:submissionId', element: <TakeExam /> }],
       },
     ],
   },
