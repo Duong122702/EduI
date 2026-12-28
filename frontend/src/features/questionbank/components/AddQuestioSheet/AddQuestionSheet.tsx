@@ -17,9 +17,10 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import FormDataAdd from './FormDataAdd';
 import type { Question } from '@/Models/questions.model';
 import { useAddQuestion } from '@/hooks/Question/useAddQuestion';
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import { useUpdateQuestion } from '@/hooks/Question/useUpdateQuestion';
 import { useEffect } from 'react';
+import { apiErrorMessage } from '@/utils/apiErrorMessage';
 
 interface OpenProps {
   open: boolean;
@@ -60,13 +61,25 @@ function AddQuestionSheet({
     defaultValues: defaultFormValues,
   });
 
-  const { mutate: addQuestion, isPending: isAdding } = useAddQuestion();
-  const { mutate: updateQuestion, isPending: isUpdating } = useUpdateQuestion();
+  const {
+    mutate: addQuestion,
+    isPending: isAdding,
+    error: addError,
+    reset: resetAdd,
+  } = useAddQuestion();
+  const {
+    mutate: updateQuestion,
+    isPending: isUpdating,
+    error: updateError,
+    reset: resetUpdate,
+  } = useUpdateQuestion();
 
   const isPending = isAdding || isUpdating;
 
   useEffect(() => {
     if (open) {
+      resetAdd();
+      resetUpdate();
       if (editData) {
         form.reset({
           subject: editData.subject || '',
@@ -104,7 +117,7 @@ function AddQuestionSheet({
         form.reset(defaultFormValues);
       }
     }
-  }, [open, editData, form]);
+  }, [open, editData, form, resetAdd, resetUpdate]);
 
   const onSubmit = (data: QuestionFormAddValue) => {
     if (editData) {
@@ -150,6 +163,11 @@ function AddQuestionSheet({
   };
   const options = form.watch('options');
   const isEdit = !!editData;
+  // VD câu hỏi đã có trong kho (DUPLICATE_QUESTION): hiện đúng lý do từ server.
+  const saveError = isEdit ? updateError : addError;
+  const saveMessage = saveError
+    ? (apiErrorMessage(saveError) ?? 'Không lưu được câu hỏi. Hãy thử lại.')
+    : '';
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -180,6 +198,19 @@ function AddQuestionSheet({
             open={open}
           />
         </div>
+
+        {saveMessage && (
+          <div
+            role="alert"
+            className="border-pen/25 bg-pen/5 text-graphite mx-6 mb-4 flex items-start gap-3 rounded-2xl border px-5 py-4 text-sm"
+          >
+            <AlertCircle className="text-pen mt-0.5 size-5 shrink-0" />
+            <p className="flex-1">
+              <span className="font-semibold">Chưa lưu được.</span>{' '}
+              {saveMessage}
+            </p>
+          </div>
+        )}
 
         <SheetFooter className="border-ink/10 flex-row justify-end gap-2 border-t bg-white px-6 py-4">
           <SheetClose asChild>

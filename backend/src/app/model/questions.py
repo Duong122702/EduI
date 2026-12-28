@@ -1,7 +1,17 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, false, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    String,
+    false,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -10,6 +20,18 @@ from src.app.core.database import Base
 
 class Questions(Base):
     __tablename__ = "questions"
+    # Chống lưu trùng: cùng content_hash trong cùng một đoạn văn cha (hoặc cùng
+    # là câu độc lập) thì chỉ được có một câu. NULL = câu không chống trùng
+    # (câu có ảnh) nên không bị ràng buộc. Xem utils/question_fingerprint.py.
+    __table_args__ = (
+        Index(
+            "uq_questions_content_hash_parent",
+            "content_hash",
+            text("COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
+            unique=True,
+            postgresql_where=text("content_hash IS NOT NULL"),
+        ),
+    )
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
     )
@@ -27,6 +49,7 @@ class Questions(Base):
     level: Mapped[str | None] = mapped_column(String, nullable=True)
     subject: Mapped[str] = mapped_column(String, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Xoá đoạn văn chung -> DB tự xoá các câu con (ON DELETE CASCADE).
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

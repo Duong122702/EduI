@@ -166,11 +166,11 @@ class QuestionService:
                 message="Đã xảy ra lỗi trong quá trình trích xuất và upload ảnh.",
             )
 
-        inserted_ids = await QuestionCRUD().add_multiple_questions_crud(
+        saved = await QuestionCRUD().add_multiple_questions_crud(
             db, questions_to_insert
         )
 
-        return len(inserted_ids), len(parsed_questions)
+        return saved.created, len(parsed_questions)
 
     async def delete_question(self, db: AsyncSession, id: str) -> int:
         """Xoá câu hỏi (kèm câu con nếu là đoạn văn). Trả về số câu con đã xoá."""
