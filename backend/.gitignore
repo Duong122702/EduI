@@ -28,3 +28,4 @@ crash.log
 
 # Fine-tuning dataset (chứa dữ liệu đề thi)
 data/finetune_raw/
+data/labeling/

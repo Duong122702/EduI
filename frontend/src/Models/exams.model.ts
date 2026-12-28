@@ -1,5 +1,8 @@
 import type { Question } from './questions.model';
 
+/** Vòng đời của đề. Chỉ đề 'published' (đã chốt) mới tạo được phòng thi. */
+export type ExamStatus = 'draft' | 'published' | 'archived';
+
 // Khớp với DataResponse của backend (camelCase).
 export interface Exam {
   id: string;
@@ -8,7 +11,7 @@ export interface Exam {
   duration: number;
   createdBy: string;
   createdAt: string;
-  status: 'Chốt đề' | 'Bản nháp' | string;
+  status: ExamStatus;
   subject: string;
   roomCodes: (string | null)[];
   /** Số câu hỏi thật trong đề (không tính đoạn văn chung). */
@@ -23,7 +26,7 @@ export interface ExamQuestions {
   examId: string;
   title: string;
   subject: string;
-  /** Phòng thi đang dùng đề; có phòng thì không được gỡ câu. */
+  /** Phòng thi đã dùng đề; có phòng thì câu hỏi của đề bị khoá. */
   roomCodes: string[];
   questions: ExamQuestion[];
 }

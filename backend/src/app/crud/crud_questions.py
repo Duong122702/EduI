@@ -1,8 +1,12 @@
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile, status
 from sqlalchemy import delete, desc, exists, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app.constant.subject_rules import resolve_question_type
@@ -16,8 +20,60 @@ from src.app.schemas.question.response.MostSubjectResponse import (
     MostSubjectResponse,
 )
 from src.app.schemas.question.response.QuestionForm import QuestionCreateSchema
+from src.app.utils.question_fingerprint import (
+    fingerprint_of_question,
+    question_fingerprint,
+)
 from src.app.utils.storage import delete_file_from_supabase, upload_file_to_supabase
 from src.app.utils.topics import normalize_topic, split_topics
+
+# Khoá phạm vi chống trùng: (content_hash, parent_id); câu độc lập/đoạn văn
+# dùng NIL_UUID, khớp với COALESCE trong unique index của bảng questions.
+NIL_UUID = UUID(int=0)
+DUP_INDEX_NAME = "uq_questions_content_hash_parent"
+DupKey = tuple[str, UUID]
+
+
+@dataclass
+class BulkSaveResult:
+    # id theo ĐÚNG thứ tự đầu vào; câu trùng mang id của câu đã có trong ngân hàng
+    ids: list[str]
+    created: int
+    reused: int
+
+
+def _dup_key(content_hash: str, parent_id: UUID | None) -> DupKey:
+    return content_hash, parent_id or NIL_UUID
+
+
+def _duplicate_error(existing_id: UUID, is_passage: bool) -> CustomAPIException:
+    what = "Đoạn văn chung" if is_passage else "Câu hỏi"
+    return CustomAPIException(
+        status_code=status.HTTP_409_CONFLICT,
+        code="DUPLICATE_QUESTION",
+        message=f"{what} này đã có trong ngân hàng câu hỏi.",
+        details={"question_id": str(existing_id)},
+    )
+
+
+@asynccontextmanager
+async def _duplicate_guard(db: AsyncSession) -> AsyncIterator[None]:
+    """
+    Đã kiểm tra trùng trước khi ghi, nhưng hai request lưu cùng lúc vẫn có thể
+    lọt qua: khi đó unique index chặn -> đổi lỗi DB thành 409 dễ hiểu.
+    """
+    try:
+        yield
+    except IntegrityError as e:
+        await db.rollback()
+        if DUP_INDEX_NAME in str(e.orig):
+            raise CustomAPIException(
+                status_code=status.HTTP_409_CONFLICT,
+                code="DUPLICATE_QUESTION",
+                message="Câu hỏi trùng với câu vừa được lưu bởi thao tác khác. "
+                "Vui lòng thử lại.",
+            ) from e
+        raise
 
 
 def normalize_options(options: dict | None) -> dict | None:
@@ -105,6 +161,32 @@ class QuestionCRUD:
         question_image: UploadFile | None = None,
         option_images: dict[str, UploadFile | None] | None = None,
     ):
+        # 0. Chặn trùng TRƯỚC khi upload ảnh (câu có ảnh không chống trùng nên
+        # nếu bị chặn thì chắc chắn chưa upload gì).
+        has_image = bool(question_image and question_image.filename) or any(
+            f and f.filename for f in (option_images or {}).values()
+        )
+        parent_id = None if data.is_passage or not data.parent_id else UUID(data.parent_id)
+        content_hash = question_fingerprint(
+            subject=data.subject,
+            content=data.content,
+            is_passage=bool(data.is_passage),
+            options=None
+            if data.is_passage
+            else {
+                "A": data.option_A_content,
+                "B": data.option_B_content,
+                "C": data.option_C_content,
+                "D": data.option_D_content,
+            },
+            has_image=has_image,
+        )
+        if content_hash:
+            key = _dup_key(content_hash, parent_id)
+            existing = (await self.find_existing_by_keys(db, {key})).get(key)
+            if existing:
+                raise _duplicate_error(existing, bool(data.is_passage))
+
         # 1. Upload ảnh câu hỏi chính (nếu có)
         question_image_url: str | None = None
         if question_image and question_image.filename:
@@ -126,17 +208,19 @@ class QuestionCRUD:
                 options=None,
                 correct_answer="",
                 score_weight=0,
+                content_hash=content_hash,
             )
-            db.add(db_question)
-            await db.flush()
-            child_ids = [UUID(cid) for cid in (data.child_ids or []) if cid]
-            if child_ids:
-                await db.execute(
-                    update(Questions)
-                    .where(Questions.id.in_(child_ids), Questions.is_passage.is_(False))
-                    .values(parent_id=db_question.id)
-                )
-            await db.commit()
+            async with _duplicate_guard(db):
+                db.add(db_question)
+                await db.flush()
+                child_ids = [UUID(cid) for cid in (data.child_ids or []) if cid]
+                if child_ids:
+                    await db.execute(
+                        update(Questions)
+                        .where(Questions.id.in_(child_ids), Questions.is_passage.is_(False))
+                        .values(parent_id=db_question.id)
+                    )
+                await db.commit()
             await db.refresh(db_question)
             return db_question
 
@@ -181,10 +265,12 @@ class QuestionCRUD:
             explanation=data.explanation,
             image_url=question_image_url,
             options=options_data,
-            parent_id=UUID(data.parent_id) if data.parent_id else None,
+            parent_id=parent_id,
+            content_hash=content_hash,
         )
         db.add(db_question)
-        await db.commit()
+        async with _duplicate_guard(db):
+            await db.commit()
         await db.refresh(db_question)
 
         return db_question
@@ -210,12 +296,53 @@ class QuestionCRUD:
             count=row.total_subjects,  # Tên field khớp với schema của bạn
         )
 
+    async def find_existing_by_keys(
+        self, db: AsyncSession, keys: set[DupKey]
+    ) -> dict[DupKey, UUID]:
+        """Câu đã có trong ngân hàng theo khoá chống trùng (content_hash, parent_id)."""
+        if not keys:
+            return {}
+        result = await db.execute(
+            select(Questions.id, Questions.content_hash, Questions.parent_id).where(
+                Questions.content_hash.in_({h for h, _ in keys})
+            )
+        )
+        found: dict[DupKey, UUID] = {}
+        for qid, content_hash, parent_id in result.all():
+            key = _dup_key(content_hash, parent_id)
+            if key in keys:
+                found[key] = qid
+        return found
+
+    async def _resolve_duplicates(
+        self, db: AsyncSession, rows: list[Questions]
+    ) -> dict[UUID, UUID]:
+        """
+        Với mỗi row trùng (với ngân hàng hoặc với row đứng trước trong cùng lô),
+        trả về {id row mới: id câu dùng thay}. Row không trùng không có trong map.
+        """
+        keyed = [(r, _dup_key(r.content_hash, r.parent_id)) for r in rows if r.content_hash]
+        existing = await self.find_existing_by_keys(db, {k for _, k in keyed})
+        replaced: dict[UUID, UUID] = {}
+        first_in_batch: dict[DupKey, UUID] = {}
+        for row, key in keyed:
+            target = existing.get(key) or first_in_batch.get(key)
+            if target:
+                replaced[row.id] = target
+            else:
+                first_in_batch[key] = row.id
+        return replaced
+
     async def add_multiple_questions_crud(
         self, db: AsyncSession, question_data: list[dict]
-    ) -> list[str]:
+    ) -> BulkSaveResult:
         """
         Lưu danh sách câu hỏi trích xuất (gồm cả đoạn văn chung) trong 1 transaction.
         Trả về id theo ĐÚNG thứ tự đầu vào để dùng làm thứ tự câu trong đề.
+
+        Câu đã có trong ngân hàng (hoặc lặp lại trong chính lô này) không được
+        tạo mới mà dùng lại id câu đã có. Đoạn văn chung trùng -> câu con được
+        gắn vào đoạn văn đã có, rồi mới xét trùng câu con trong đoạn văn đó.
         """
         rows: list[Questions] = []
         temp_id_to_row: dict[str, Questions] = {}
@@ -240,6 +367,7 @@ class QuestionCRUD:
                 source_label=q_data.get("source_label"),
                 topic=normalize_topic(q_data.get("topic")),
             )
+            row.content_hash = fingerprint_of_question(row)
             rows.append(row)
             if is_passage and q_data.get("temp_id"):
                 temp_id_to_row[str(q_data["temp_id"])] = row
@@ -261,15 +389,31 @@ class QuestionCRUD:
                 row.parent_id = UUID(str(q_data["parent_id"]))
 
         if not rows:
-            return []
+            return BulkSaveResult(ids=[], created=0, reused=0)
 
-        # Đoạn văn cha phải được insert trước câu con (ràng buộc FK parent_id).
-        db.add_all([r for r in rows if r.is_passage])
-        await db.flush()
-        db.add_all([r for r in rows if not r.is_passage])
-        await db.commit()
+        passages = [r for r in rows if r.is_passage]
+        others = [r for r in rows if not r.is_passage]
 
-        return [str(r.id) for r in rows]
+        # Xét đoạn văn trước: câu con của đoạn văn trùng chuyển sang đoạn văn
+        # đã có, nhờ vậy câu con trùng cũng được nhận ra ở bước sau.
+        replaced = await self._resolve_duplicates(db, passages)
+        for row in others:
+            if row.parent_id in replaced:
+                row.parent_id = replaced[row.parent_id]
+        replaced |= await self._resolve_duplicates(db, others)
+
+        async with _duplicate_guard(db):
+            # Đoạn văn cha phải được insert trước câu con (ràng buộc FK parent_id).
+            db.add_all([r for r in passages if r.id not in replaced])
+            await db.flush()
+            db.add_all([r for r in others if r.id not in replaced])
+            await db.commit()
+
+        return BulkSaveResult(
+            ids=[str(replaced.get(r.id, r.id)) for r in rows],
+            created=len(rows) - len(replaced),
+            reused=len(replaced),
+        )
 
     async def get_topics_crud(
         self, db: AsyncSession, subject: str | None = None
@@ -418,8 +562,24 @@ class QuestionCRUD:
         for field, value in update_data.items():
             setattr(db_question, field, value)
 
+        # Sửa xong mà trùng với câu khác trong ngân hàng thì không cho lưu.
+        # (Câu có ảnh không chống trùng nên tới đây chưa upload ảnh mới nào.)
+        # Xoá hash cũ trước: truy vấn bên dưới sẽ autoflush row đang sửa, hash cũ
+        # với parent_id mới có thể đụng unique index.
+        new_hash = fingerprint_of_question(db_question)
+        db_question.content_hash = None
+        if new_hash:
+            key = _dup_key(new_hash, db_question.parent_id)
+            existing = (await self.find_existing_by_keys(db, {key})).get(key)
+            if existing and existing != db_question.id:
+                is_passage = bool(db_question.is_passage)
+                await db.rollback()
+                raise _duplicate_error(existing, is_passage)
+        db_question.content_hash = new_hash
+
         # 5. Lưu vào DB
-        await db.commit()
+        async with _duplicate_guard(db):
+            await db.commit()
         await db.refresh(db_question)
 
         return db_question

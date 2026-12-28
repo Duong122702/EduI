@@ -170,14 +170,17 @@ async def confirm_import_questions_route(
         resolved = resolve_subject(d.get("subject") or subject)
         d["subject"] = resolved.value if resolved else (d.get("subject") or subject)
 
-    inserted_ids = await QuestionCRUD().add_multiple_questions_crud(db, questions_dicts)
+    saved = await QuestionCRUD().add_multiple_questions_crud(db, questions_dicts)
     await extraction_service.delete_extraction(body.extraction_id)
     n_questions = sum(1 for d in questions_dicts if not d.get("is_passage"))
     n_passages = len(questions_dicts) - n_questions
     message = f"Import thành công {n_questions} câu hỏi"
     if n_passages:
         message += f" và {n_passages} đoạn văn chung"
-    return APIResponse(message=f"{message} ({len(inserted_ids)} bản ghi).")
+    message += f" ({saved.created} bản ghi mới"
+    if saved.reused:
+        message += f", bỏ qua {saved.reused} câu đã có trong ngân hàng"
+    return APIResponse(message=f"{message}).")
 
 
 @router.delete("/{id}", response_model=APIResponse, status_code=status.HTTP_200_OK)

@@ -63,7 +63,7 @@ const defaultFormValues: addExamFormSchemaType = {
   description: '',
   duration: 50,
   subject: '',
-  status: 'Uncompleted',
+  status: 'draft',
   question_ids: [],
   extraction_id: null,
   extracted_questions: null,
@@ -253,7 +253,7 @@ export const AddExam = ({ isOpen, setIsOpen }: AddExamProps) => {
           className="text-graphite/70 hover:text-ink focus-visible:ring-ink/40 -ml-1 inline-flex items-center gap-1 rounded px-1 text-sm outline-none focus-visible:ring-2"
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
-          Đề thi &amp; phòng thi
+          Đề thi
         </button>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-xl">

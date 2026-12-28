@@ -35,3 +35,8 @@ class ExamQuestionsResponse(AppBaseModel):
     subject: str
     room_codes: list[str] = []
     questions: list[ExamQuestionResponse]
+
+
+class ExamStatusResponse(AppBaseModel):
+    id: uuid.UUID
+    status: str

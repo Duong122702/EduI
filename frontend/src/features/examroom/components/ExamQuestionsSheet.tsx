@@ -392,7 +392,7 @@ export function ExamQuestionsSheet({
                   <strong className="font-semibold">
                     {roomCodes.join(', ')}
                   </strong>
-                  . Gỡ đề khỏi phòng thi trước nếu muốn gỡ câu.
+                  , nên câu hỏi đã bị khoá. Muốn đổi câu hỏi thì tạo đề mới.
                 </span>
               ) : (
                 'Chưa dùng trong phòng thi nào. Gỡ câu chỉ bỏ câu khỏi đề này, câu vẫn còn trong ngân hàng.'

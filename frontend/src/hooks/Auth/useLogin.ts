@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { loginAndFetchUserApi } from './useAuth';
 import { useNavigate } from 'react-router-dom';
@@ -8,6 +8,7 @@ import type { LoginPayload } from '../../schemas/payload/loginPayload.type';
 export const useLogin = () => {
   const loginSuccess = useAuthStore((state) => state.loginSuccess);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   return useMutation<
     Awaited<ReturnType<typeof loginAndFetchUserApi>>,
@@ -15,10 +16,17 @@ export const useLogin = () => {
     LoginPayload
   >({
     mutationFn: loginAndFetchUserApi,
-    onSuccess: (data) => {
+    onSuccess: (data, payload) => {
+      // Bỏ dữ liệu đã cache của phiên trước (có thể là tài khoản khác)
+      queryClient.clear();
+      queryClient.setQueryData(['auth', 'me'], data.user.data);
       // Cập nhật cả accessToken và object User (đã có đủ id, role từ api /me) vào Zustand
-      loginSuccess(data.access_token, data.user.data);
-      navigate('/dashboard');
+      loginSuccess(
+        data.access_token,
+        data.user.data,
+        payload.isKeepLogin ?? false
+      );
+      navigate('/dashboard', { replace: true });
     },
   });
 };

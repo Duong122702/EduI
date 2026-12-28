@@ -12,10 +12,13 @@ import {
   DEFAULT_SUBJECT_PATHS,
   getSubjectPaths,
 } from '@/constants/subjectPaths';
-import type { Exam } from '@/Models/exams.model';
+import type { Exam, ExamStatus } from '@/Models/exams.model';
+import { ConfirmPopover } from '@/components/shared/confirmPopover';
+import { cn } from '@/lib/utils';
 import type { ExamParamPayload } from '@/schemas/payload/examParamPayload.type';
-import { ListChecks, Plus, Search, X } from 'lucide-react';
+import { DoorOpen, ListChecks, Plus, Search, Stamp, X } from 'lucide-react';
 import { Pagination } from '@/components/shared/Pagination';
+import { Link } from 'react-router-dom';
 import { StructureMeter } from './StructureMeter';
 
 interface ExamRoomTableProps {
@@ -28,7 +31,24 @@ interface ExamRoomTableProps {
   isPending: boolean;
   onCreate: () => void;
   onViewQuestions: (exam: Exam) => void;
+  /** Chốt đề (draft -> published) để tạo được phòng thi. */
+  onPublish: (exam: Exam) => void;
+  /** Đề đang được chốt (khoá nút của dòng đó). */
+  publishingId: string | null;
+  onCreateRoom: (exam: Exam) => void;
 }
+
+const STATUS_BADGE: Record<ExamStatus, { label: string; className: string }> = {
+  draft: {
+    label: 'Bản nháp',
+    className: 'border-graphite/20 text-graphite/70',
+  },
+  published: { label: 'Đã chốt', className: 'border-ink/30 bg-ink/5 text-ink' },
+  archived: {
+    label: 'Lưu trữ',
+    className: 'border-graphite/15 text-graphite/50',
+  },
+};
 
 const SKELETON_ROWS = 4;
 const MAX_ROOM_CHIPS = 2;
@@ -54,6 +74,9 @@ export const ExamRoomTable = ({
   setParams,
   onCreate,
   onViewQuestions,
+  onPublish,
+  publishingId,
+  onCreateRoom,
 }: ExamRoomTableProps) => {
   const page = params.page || 1;
   const pageSize = params.page_size || 10;
@@ -156,7 +179,7 @@ export const ExamRoomTable = ({
               <TableHead className="text-graphite/60 h-11 w-48 text-xs font-medium">
                 Phòng thi đang dùng
               </TableHead>
-              <TableHead className="h-11 w-40 pr-5">
+              <TableHead className="h-11 w-72 pr-5">
                 <span className="sr-only">Thao tác</span>
               </TableHead>
             </TableRow>
@@ -207,6 +230,7 @@ export const ExamRoomTable = ({
                           <div className="min-w-0">
                             <p className="text-graphite leading-snug font-semibold">
                               {exam.title}
+                              <StatusBadge status={exam.status} />
                             </p>
                             <p className="text-graphite/60 mt-0.5 text-xs">
                               {subjectName}
@@ -244,34 +268,75 @@ export const ExamRoomTable = ({
                             className="flex flex-wrap items-center gap-1.5 max-md:justify-end"
                           >
                             {rooms.slice(0, MAX_ROOM_CHIPS).map((code) => (
-                              <li
-                                key={code}
-                                className="border-ink/20 text-ink rounded-md border px-2 py-0.5 text-xs font-semibold tracking-wide tabular-nums"
-                              >
-                                {code}
+                              <li key={code}>
+                                <Link
+                                  to={`/dashboard/rooms?q=${encodeURIComponent(code)}`}
+                                  aria-label={`Xem phòng ${code}`}
+                                  className="border-ink/20 text-ink hover:border-ink/50 hover:bg-ink/5 focus-visible:ring-ink/40 block rounded-md border px-2 py-0.5 text-xs font-semibold tracking-wide tabular-nums outline-none focus-visible:ring-2"
+                                >
+                                  {code}
+                                </Link>
                               </li>
                             ))}
                             {rooms.length > MAX_ROOM_CHIPS && (
-                              <li
-                                className="text-graphite/60 px-1 py-0.5 text-xs"
-                                title={rooms.slice(MAX_ROOM_CHIPS).join(', ')}
-                              >
-                                +{rooms.length - MAX_ROOM_CHIPS} phòng
+                              <li>
+                                <Link
+                                  to={`/dashboard/rooms?examId=${exam.id}`}
+                                  state={{ examTitle: exam.title }}
+                                  title={rooms.slice(MAX_ROOM_CHIPS).join(', ')}
+                                  className="text-graphite/70 hover:text-ink focus-visible:ring-ink/40 block rounded px-1 py-0.5 text-xs underline-offset-2 outline-none hover:underline focus-visible:ring-2"
+                                >
+                                  +{rooms.length - MAX_ROOM_CHIPS} phòng
+                                </Link>
                               </li>
                             )}
                           </ul>
                         )}
                       </TableCell>
-                      <TableCell className="py-4 pr-5 text-right max-md:p-0 max-md:[grid-area:actions]">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="border-ink/20 text-ink hover:bg-ink/5 max-md:w-full"
-                          onClick={() => onViewQuestions(exam)}
-                        >
-                          <ListChecks />
-                          Xem câu hỏi
-                        </Button>
+                      <TableCell className="py-4 pr-5 max-md:p-0 max-md:[grid-area:actions]">
+                        <div className="flex justify-end gap-2 max-md:grid max-md:grid-cols-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="border-ink/20 text-ink hover:bg-ink/5"
+                            onClick={() => onViewQuestions(exam)}
+                          >
+                            <ListChecks />
+                            Xem câu hỏi
+                          </Button>
+                          {exam.status === 'draft' && (
+                            <ConfirmPopover
+                              title="Chốt đề này?"
+                              description="Đề đã chốt mới tạo được phòng thi. Khi đề đã dùng trong phòng thi, câu hỏi của đề sẽ bị khoá."
+                              confirmText="Chốt đề"
+                              cancelText="Hủy"
+                              side="left"
+                              onConfirm={() => onPublish(exam)}
+                              disabled={publishingId === exam.id}
+                            >
+                              <Button
+                                size="sm"
+                                disabled={publishingId === exam.id}
+                                className="bg-ink hover:bg-ink/90 text-white"
+                              >
+                                <Stamp />
+                                {publishingId === exam.id
+                                  ? 'Đang chốt…'
+                                  : 'Chốt đề'}
+                              </Button>
+                            </ConfirmPopover>
+                          )}
+                          {exam.status === 'published' && (
+                            <Button
+                              size="sm"
+                              className="bg-ink hover:bg-ink/90 text-white"
+                              onClick={() => onCreateRoom(exam)}
+                            >
+                              <DoorOpen />
+                              Tạo phòng thi
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -298,6 +363,20 @@ export const ExamRoomTable = ({
     </section>
   );
 };
+
+function StatusBadge({ status }: { status: ExamStatus }) {
+  const badge = STATUS_BADGE[status] ?? STATUS_BADGE.draft;
+  return (
+    <span
+      className={cn(
+        'ml-2 inline-block rounded-full border px-2 py-px align-[2px] text-[11px] font-medium whitespace-nowrap',
+        badge.className
+      )}
+    >
+      {badge.label}
+    </span>
+  );
+}
 
 /** Tờ đề trống: vài dòng kẻ và một hàng ô chưa tô. */
 function EmptyPaper() {
