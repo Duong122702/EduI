@@ -49,6 +49,11 @@ const NAV_BY_ROLE: Record<UserRole, NavEntry[]> = {
       to: '/dashboard',
       end: true,
     },
+    {
+      iconName: 'iconDocument',
+      title: 'Vào phòng thi',
+      to: '/dashboard/join',
+    },
     { iconName: 'iconCalender', title: 'Lịch thi', to: '/dashboard/schedule' },
     { iconName: 'iconWeight', title: 'Ôn luyện', to: '/dashboard/practice' },
     {

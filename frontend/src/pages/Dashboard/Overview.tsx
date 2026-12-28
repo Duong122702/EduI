@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/Button';
 import { BankSnapshot } from '@/features/dashboard/components/BankSnapshot';
 import { GettingStarted } from '@/features/dashboard/components/GettingStarted';
 import { RecentExams } from '@/features/dashboard/components/RecentExams';
+import { JoinCodeForm } from '@/features/studentexam/components/JoinCodeForm';
 import { useTeacherOverview } from '@/hooks/Dashboard/useTeacherOverview';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/authStore';
@@ -184,22 +185,25 @@ function TeacherOverview() {
   );
 }
 
-/** Học sinh chưa có API lịch thi / kết quả: chỉ chào và giải thích chỗ này sẽ có gì. */
+/** Học sinh: vào phòng bằng mã giáo viên gửi. Lịch thi / kết quả chưa có API. */
 function StudentOverview() {
   return (
     <div className="space-y-6 py-2 md:py-4">
       <Greeting />
-      <section className="border-ink/20 bg-sheet/60 flex flex-col items-center rounded-2xl border border-dashed px-6 py-16 text-center">
-        <span className="text-ink flex size-12 items-center justify-center rounded-full bg-white">
-          <CalendarClock aria-hidden="true" className="size-6" />
-        </span>
-        <h2 className="text-graphite mt-5 font-semibold">
-          Chưa có bài thi nào
-        </h2>
-        <p className="text-graphite/70 mt-1 max-w-sm text-sm leading-relaxed">
-          Khi giáo viên gửi mã phòng thi, bài thi sắp tới và điểm của bạn sẽ
-          hiện ở đây.
-        </p>
+      <section className="border-ink/10 rounded-2xl border bg-white p-6">
+        <div className="flex items-start gap-4">
+          <span className="bg-sheet text-ink hidden size-11 shrink-0 items-center justify-center rounded-full sm:flex">
+            <CalendarClock aria-hidden="true" className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-graphite font-semibold">Vào phòng thi</h2>
+            <p className="text-graphite/70 mt-0.5 text-sm leading-relaxed">
+              Nhập mã phòng giáo viên gửi để xem thông tin phòng và bắt đầu làm
+              bài.
+            </p>
+            <JoinCodeForm className="mt-4 max-w-md" size="md" />
+          </div>
+        </div>
       </section>
     </div>
   );

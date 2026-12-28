@@ -54,6 +54,11 @@ export function shuffleText(settings: RoomSettings): string {
   return parts.length ? `Trộn ${parts.join(' và ')}.` : 'Không trộn đề.';
 }
 
+/** Link học sinh mở để vào phòng (chưa đăng nhập thì đăng nhập xong quay lại). */
+export function roomJoinUrl(roomCode: string): string {
+  return `${window.location.origin}/dashboard/join/${roomCode}`;
+}
+
 /** Thông tin giáo viên dán vào nhóm lớp. */
 export function roomShareText(
   room: Pick<
@@ -65,6 +70,7 @@ export function roomShareText(
     `Phòng thi: ${room.name}`,
     `Mã phòng: ${room.roomCode}`,
     room.password ? `Mật khẩu: ${room.password}` : null,
+    `Vào thi: ${roomJoinUrl(room.roomCode)}`,
     `Thời gian: ${formatDateTime(room.startTime)} đến ${formatDateTime(room.endTime)}`,
     `Thời gian làm bài: ${room.duration} phút`,
   ]
