@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, delete, func, literal_column, select, update
@@ -18,6 +19,7 @@ from src.app.model.question_exams import QuestionExam
 from src.app.model.questions import Questions
 from src.app.model.student_answers import StudentAnswer
 from src.app.model.submissions import Submission
+from src.app.model.user import User
 
 # Cho phép lưu / nộp trễ một chút sau hạn nộp (mạng chậm, lệch đồng hồ).
 SUBMIT_GRACE = timedelta(seconds=30)
@@ -48,6 +50,18 @@ class SubmissionRow:
     room: ExamRoom
     exam: Exam
     paper: ExamPaper
+
+
+@dataclass(frozen=True)
+class RoomSubmissionRow:
+    """Một bài làm trong bảng điểm của phòng (phía giáo viên)."""
+
+    submission: Submission
+    student_name: str | None
+    student_email: str
+    paper_code: str
+    answered_count: int
+    correct_count: int
 
 
 class SubmissionCRUD:
@@ -189,6 +203,65 @@ class SubmissionCRUD:
             )
         )
         return result.scalar_one()
+
+    async def get_answer_rows(
+        self, db: AsyncSession, submission_id: UUID
+    ) -> dict[UUID, StudentAnswer]:
+        """Câu trả lời kèm kết quả chấm, theo question_id."""
+        result = await db.execute(
+            select(StudentAnswer).where(StudentAnswer.submission_id == submission_id)
+        )
+        return {answer.question_id: answer for answer in result.scalars()}
+
+    async def exam_max_score(self, db: AsyncSession, exam_id: UUID) -> Decimal:
+        """Tổng điểm của đề: cộng score_weight các câu (không tính đoạn văn chung)."""
+        result = await db.execute(
+            select(func.coalesce(func.sum(Questions.score_weight), 0))
+            .join(QuestionExam, QuestionExam.question_id == Questions.id)
+            .where(QuestionExam.exam_id == exam_id, Questions.is_passage.is_(False))
+        )
+        return Decimal(str(result.scalar_one()))
+
+    async def list_room_submissions(
+        self, db: AsyncSession, room_id: UUID
+    ) -> list[RoomSubmissionRow]:
+        """Mọi bài làm của phòng, xếp theo học sinh rồi theo giờ vào."""
+        answered = (
+            select(func.count(StudentAnswer.id))
+            .where(
+                StudentAnswer.submission_id == Submission.id,
+                StudentAnswer.selected_answer.is_not(None),
+            )
+            .scalar_subquery()
+        )
+        correct = (
+            select(func.count(StudentAnswer.id))
+            .where(
+                StudentAnswer.submission_id == Submission.id,
+                StudentAnswer.is_correct.is_(True),
+            )
+            .scalar_subquery()
+        )
+        result = await db.execute(
+            select(
+                Submission,
+                User.full_name,
+                User.email,
+                ExamPaper.paper_code,
+                answered,
+                correct,
+            )
+            .join(User, User.id == Submission.student_id)
+            .join(ExamPaper, ExamPaper.id == Submission.paper_id)
+            .where(Submission.room_id == room_id)
+            .order_by(
+                func.lower(func.coalesce(User.full_name, User.email)),
+                User.email,
+                Submission.started_at,
+            )
+            .execution_options(populate_existing=True)
+        )
+        return [RoomSubmissionRow(*row) for row in result.all()]
 
     async def write_answers(
         self,

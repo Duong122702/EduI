@@ -1,12 +1,13 @@
 """
 Phòng thi và bài làm nhìn từ phía học sinh.
-KHÔNG chứa mật khẩu phòng, đáp án đúng hay lời giải.
+KHÔNG chứa mật khẩu phòng. Đáp án đúng, lời giải và điểm chỉ có sau khi nộp
+và khi cấu hình phòng (show_score / show_answers) cho phép.
 """
 
 import uuid
 from datetime import datetime
 
-from src.app.constant.statuses import RoomStatus, SubmissionStatus
+from src.app.constant.statuses import ResultVisibility, RoomStatus, SubmissionStatus
 from src.app.schemas.base import AppBaseModel
 
 
@@ -28,6 +29,8 @@ class RoomLookupResponse(AppBaseModel):
     attempts_used: int
     # Bài đang làm dở (vào lại không cần mật khẩu).
     active_submission_id: uuid.UUID | None
+    # Bài nộp gần nhất (để xem lại kết quả).
+    last_submission_id: uuid.UUID | None = None
     server_time: datetime
 
 
@@ -55,6 +58,29 @@ class ExamQuestion(AppBaseModel):
     options: dict[str, ExamOption] | None
 
 
+class ReviewQuestion(ExamQuestion):
+    """Câu hỏi khi xem lại bài (đã được công bố đáp án). Nhãn theo mã đề."""
+
+    answer: str | None = None
+    correct_answer: str | None = None
+    explanation: str | None = None
+    is_correct: bool | None = None
+    # Đúng/Sai: số ý đúng / tổng số ý.
+    correct_parts: int | None = None
+    total_parts: int | None = None
+    # Chỉ có khi được xem điểm.
+    score: float | None = None
+    max_score: float | None = None
+
+
+class SubmissionResult(AppBaseModel):
+    """Điểm của bài đã chấm (chỉ có khi được xem điểm)."""
+
+    score: float
+    max_score: float
+    correct_count: int
+
+
 class SubmissionResponse(AppBaseModel):
     id: uuid.UUID
     status: SubmissionStatus
@@ -75,6 +101,15 @@ class SubmissionResponse(AppBaseModel):
     questions: list[ExamQuestion] = []
     # question_id -> câu trả lời theo nhãn hiển thị của mã đề.
     answers: dict[str, str] = {}
+    # Cấu hình công bố của phòng, để báo học sinh khi nào xem được.
+    score_visibility: ResultVisibility = ResultVisibility.AFTER_SUBMIT
+    answers_visibility: ResultVisibility = ResultVisibility.AFTER_END
+    # Giờ kết thúc phòng (điểm / đáp án "sau khi phòng kết thúc").
+    room_end_time: datetime | None = None
+    # null: chưa chấm xong hoặc chưa được xem điểm.
+    result: SubmissionResult | None = None
+    # Rỗng: chưa được xem đáp án.
+    review: list[ReviewQuestion] = []
 
 
 class SaveAnswersResponse(AppBaseModel):

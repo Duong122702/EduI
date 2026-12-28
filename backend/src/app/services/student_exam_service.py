@@ -8,7 +8,9 @@ Nghiệp vụ phòng thi phía học sinh: tra cứu phòng bằng mã, vào ph�
   chạm tới nó (xem SubmissionCRUD.finalize_expired), giờ nộp ghi bằng hạn nộp.
 - Câu trả lời đi lên theo nhãn HIỂN THỊ của mã đề, lưu theo nhãn GỐC
   (paper_questions.option_order), trả về lại theo nhãn hiển thị.
-- Chưa chấm điểm: bài nộp ở trạng thái `submitted`.
+- Bài nộp được chấm ngay (grading_service) và chuyển sang `graded`. Điểm và
+  đáp án chỉ trả cho học sinh khi cấu hình phòng cho phép (show_score /
+  show_answers).
 """
 
 import logging
@@ -32,21 +34,31 @@ from src.app.crud.crud_submissions import SUBMIT_GRACE, SubmissionRow, submissio
 from src.app.model.exam_rooms import ExamRoom
 from src.app.model.paper_questions import PaperQuestion
 from src.app.model.questions import Questions
+from src.app.model.student_answers import StudentAnswer
 from src.app.model.submissions import Submission
 from src.app.schemas.exam_room.room_settings import RoomSettings
 from src.app.schemas.student_exam.student_exam_response import (
     ExamOption,
     ExamQuestion,
     JoinRoomResponse,
+    ReviewQuestion,
     RoomLookupResponse,
     SaveAnswersResponse,
     SubmissionResponse,
+    SubmissionResult,
 )
 from src.app.schemas.student_exam.student_exam_schema import (
     SHORT_ANSWER_MAX_LENGTH,
     AnswerItem,
 )
 from src.app.services.exam_room_service import room_status
+from src.app.services.grading_service import (
+    finalize_and_grade,
+    grade_answer,
+    grade_submissions,
+    result_visible,
+    round_score,
+)
 from src.app.services.paper_shuffle_service import (
     answer_to_display,
     answer_to_original,
@@ -223,6 +235,62 @@ def _exam_options(
     return options
 
 
+def build_review(
+    slots: Iterable[tuple[PaperQuestion, Questions]],
+    stored: Mapping[UUID, StudentAnswer],
+    *,
+    with_scores: bool,
+) -> list[ReviewQuestion]:
+    """
+    Xem lại bài: đề theo mã đề kèm câu trả lời, đáp án đúng (theo nhãn hiển
+    thị), lời giải và kết quả từng câu. Điểm từng câu chỉ có khi with_scores.
+    """
+    slots = list(slots)
+    by_id = {question.id: (slot, question) for slot, question in slots}
+    review: list[ReviewQuestion] = []
+    for item in build_exam_questions(slots):
+        slot, question = by_id[item.id]
+        if question.is_passage:
+            review.append(ReviewQuestion(**item.model_dump()))
+            continue
+        answer = stored.get(question.id)
+        selected = answer.selected_answer if answer else None
+        graded = grade_answer(
+            question.question_type,
+            question.correct_answer,
+            selected,
+            question.score_weight,
+        )
+        review.append(
+            ReviewQuestion(
+                **item.model_dump(),
+                answer=_display_or_none(question, selected, slot.option_order),
+                correct_answer=_display_or_none(
+                    question, question.correct_answer, slot.option_order
+                ),
+                explanation=question.explanation,
+                is_correct=graded.is_correct,
+                correct_parts=graded.correct_parts,
+                total_parts=graded.total_parts,
+                score=round_score(graded.score) if with_scores else None,
+                max_score=round_score(question.score_weight) if with_scores else None,
+            )
+        )
+    return review
+
+
+def _display_or_none(
+    question: Questions, value: str | None, option_order: Mapping[str, str]
+) -> str | None:
+    if not value:
+        return None
+    try:
+        return answer_to_display(question.question_type, value, option_order)
+    except ValueError:
+        logger.warning("Đáp án không khớp mã đề: question=%s", question.id)
+        return None
+
+
 # --------------------------------------------------------------------------
 # Lỗi
 # --------------------------------------------------------------------------
@@ -280,7 +348,7 @@ class StudentExamService:
         room, exam = found.room, found.exam
         settings = RoomSettings.from_db(room.settings)
 
-        if await submission_crud.finalize_expired(
+        if await finalize_and_grade(
             db, now, SUBMIT_GRACE, room_id=room.id, student_id=student_id
         ):
             await db.commit()
@@ -290,6 +358,7 @@ class StudentExamService:
         active = next(
             (s for s in submissions if s.status == SubmissionStatus.DOING.value), None
         )
+        finished = [s for s in submissions if s.status in _DONE_STATUSES]
         return RoomLookupResponse(
             room_code=room.room_code,
             name=room.name,
@@ -303,8 +372,9 @@ class StudentExamService:
             status=room_status(room, now),
             requires_password=room.password is not None,
             max_attempts=settings.max_attempts,
-            attempts_used=sum(1 for s in submissions if s.status in _DONE_STATUSES),
+            attempts_used=len(finished),
             active_submission_id=active.id if active else None,
+            last_submission_id=finished[-1].id if finished else None,
             server_time=now,
         )
 
@@ -329,7 +399,7 @@ class StudentExamService:
         room = found.room
         settings = RoomSettings.from_db(room.settings)
 
-        await submission_crud.finalize_expired(
+        await finalize_and_grade(
             db, now, SUBMIT_GRACE, room_id=room.id, student_id=student_id
         )
         submissions = await submission_crud.get_student_submissions(
@@ -396,9 +466,7 @@ class StudentExamService:
         """Đề và câu trả lời đã lưu của bài đang làm; nộp rồi thì chỉ tóm tắt."""
         now = now or datetime.now(UTC)
         await self._get_owned(db, student_id, submission_id)
-        if await submission_crud.finalize_expired(
-            db, now, SUBMIT_GRACE, submission_id=submission_id
-        ):
+        if await finalize_and_grade(db, now, SUBMIT_GRACE, submission_id=submission_id):
             await db.commit()
         row = await self._get_owned(db, student_id, submission_id)
         return await self._to_response(db, row, now)
@@ -418,9 +486,7 @@ class StudentExamService:
             await db.commit()
             raise _submission_finished(time_up=False)
         if now > deadline + SUBMIT_GRACE:
-            await submission_crud.finalize_expired(
-                db, now, SUBMIT_GRACE, submission_id=submission_id
-            )
+            await finalize_and_grade(db, now, SUBMIT_GRACE, submission_id=submission_id)
             await db.commit()
             raise _submission_finished(time_up=True)
 
@@ -442,8 +508,9 @@ class StudentExamService:
         now: datetime | None = None,
     ) -> SubmissionResponse:
         """
-        Nộp bài, kèm các câu trả lời chưa kịp lưu. Gọi lại khi đã nộp thì trả
-        về bài đã nộp (không lỗi). Quá hạn nộp + grace thì bỏ các câu gửi kèm.
+        Nộp bài, kèm các câu trả lời chưa kịp lưu, rồi chấm luôn. Gọi lại khi đã
+        nộp thì trả về bài đã nộp (không lỗi). Quá hạn nộp + grace thì bỏ các
+        câu gửi kèm.
         """
         now = now or datetime.now(UTC)
         row = await self._get_owned(db, student_id, submission_id, for_update=True)
@@ -455,6 +522,9 @@ class StudentExamService:
                 await submission_crud.write_answers(db, submission_id, converted)
             submission.status = SubmissionStatus.SUBMITTED.value
             submission.submitted_at = min(now, deadline)
+            await db.flush()
+        if submission.status == SubmissionStatus.SUBMITTED.value:
+            await grade_submissions(db, [submission_id])
         await db.commit()
         return await self._to_response(db, row, now)
 
@@ -577,6 +647,32 @@ class StudentExamService:
             )
             answered_count = await submission_crud.count_answers(db, submission.id)
 
+        settings = RoomSettings.from_db(row.room.settings)
+        room_state = room_status(row.room, now)
+        graded = submission.status == SubmissionStatus.GRADED.value
+        show_score = graded and result_visible(settings.show_score, room_state, True)
+        show_answers = graded and result_visible(
+            settings.show_answers, room_state, True
+        )
+        result: SubmissionResult | None = None
+        review: list[ReviewQuestion] = []
+        if show_score or show_answers:
+            slots = await submission_crud.get_paper_questions(db, row.paper.id)
+            stored = await submission_crud.get_answer_rows(db, submission.id)
+            if show_score:
+                result = SubmissionResult(
+                    score=round_score(submission.total_score) or 0.0,
+                    max_score=round_score(
+                        await submission_crud.exam_max_score(db, row.exam.id)
+                    )
+                    or 0.0,
+                    correct_count=sum(
+                        1 for answer in stored.values() if answer.is_correct
+                    ),
+                )
+            if show_answers:
+                review = build_review(slots, stored, with_scores=show_score)
+
         return SubmissionResponse(
             id=submission.id,
             status=submission.status,
@@ -594,6 +690,11 @@ class StudentExamService:
             answered_count=answered_count,
             questions=questions,
             answers=answers,
+            score_visibility=settings.show_score,
+            answers_visibility=settings.show_answers,
+            room_end_time=row.room.end_time,
+            result=result,
+            review=review,
         )
 
 

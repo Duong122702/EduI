@@ -15,22 +15,24 @@ const SECTION_HINT: Record<string, string> = {
   [QUESTION_TYPE.SHORT_ANSWER]: 'Điền đáp án vào ô trả lời.',
 };
 
-export interface ExamSection {
+export interface ExamSection<T extends ExamQuestion = ExamQuestion> {
   key: string;
   title: string;
   hint?: string;
   /** Câu và đoạn văn chung theo đúng thứ tự trên mã đề. */
-  items: ExamQuestion[];
+  items: T[];
   /** Chỉ các câu có số (dùng cho phiếu trả lời). */
-  questions: ExamQuestion[];
+  questions: T[];
 }
 
 /**
  * Chia đề thành các phần theo loại câu (mã đề đã giữ các câu cùng loại liền
  * nhau). Đoạn văn chung mang loại của các câu con nên nằm cùng phần với chúng.
  */
-export function buildSections(questions: ExamQuestion[]): ExamSection[] {
-  const sections: ExamSection[] = [];
+export function buildSections<T extends ExamQuestion>(
+  questions: T[]
+): ExamSection<T>[] {
+  const sections: ExamSection<T>[] = [];
   for (const question of questions) {
     let current = sections.at(-1);
     if (!current || current.key !== question.questionType) {
