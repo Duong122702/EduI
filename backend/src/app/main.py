@@ -3,6 +3,7 @@ import logging
 from collections.abc import Callable
 
 from fastapi import FastAPI, Request, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -87,7 +88,8 @@ async def validation_exception_handle(request: Request, exc: RequestValidationEr
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "Input data is invalid",
-                "details": exc.errors(),
+                # ctx của lỗi do validator tự viết chứa ValueError: phải encode.
+                "details": jsonable_encoder(exc.errors()),
             },
         },
     )

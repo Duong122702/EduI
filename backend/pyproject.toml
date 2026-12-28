@@ -67,3 +67,7 @@ ignore = [
 # Khai báo thư mục gốc để Isort biết "app" là code nội bộ (First-party), 
 # giúp tách biệt khi import: Thư viện ngoài -> Khoảng trống -> Code nội bộ.
 known-first-party = ["app"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

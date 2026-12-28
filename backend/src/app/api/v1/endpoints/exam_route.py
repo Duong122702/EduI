@@ -15,8 +15,10 @@ from src.app.schemas.exam.exam_schema import ExamSchemaFilter
 from src.app.schemas.exam.response.exam_response import (
     ExamQuestionsResponse,
     ExamResponse,
+    ExamStatusResponse,
 )
 from src.app.schemas.exam.response.extraction_response import ExtractionResponse
+from src.app.schemas.exam.update_exam_status_schema import UpdateExamStatusSchema
 from src.app.schemas.response import APIResponse
 from src.app.services.auto_pick_service import auto_pick_service
 from src.app.services.exam_service import (
@@ -107,7 +109,9 @@ async def create_exam_route(
         )
 
     if questions_dicts is not None:
-        question_ids = await QuestionCRUD().add_multiple_questions_crud(db, questions_dicts)
+        saved = await QuestionCRUD().add_multiple_questions_crud(db, questions_dicts)
+        # Câu trùng dùng lại id câu đã có -> một câu lặp trong file chỉ vào đề 1 lần.
+        question_ids = list(dict.fromkeys(saved.ids))
     else:
         question_ids = bank_question_ids
 
@@ -140,6 +144,24 @@ async def get_exam_questions_route(
 ) -> APIResponse[ExamQuestionsResponse]:
     data = await exam_service.get_exam_questions_view(db, exam_id, teacher.id)
     return APIResponse(data=data, message="Lấy câu hỏi của đề thi thành công")
+
+
+@router.patch(
+    "/{exam_id}/status",
+    response_model=APIResponse[ExamStatusResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def change_exam_status_route(
+    exam_id: UUID,
+    teacher: Annotated[User, Depends(get_current_teacher)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    data: UpdateExamStatusSchema,
+) -> APIResponse[ExamStatusResponse]:
+    exam = await exam_service.change_exam_status(db, exam_id, teacher.id, data.status)
+    return APIResponse(
+        data=ExamStatusResponse(id=exam.id, status=exam.status),
+        message="Cập nhật trạng thái đề thi thành công",
+    )
 
 
 @router.delete(
@@ -187,6 +209,7 @@ async def add_questions_to_exam_route(
             message="Bạn không có quyền thao tác trên đề thi này",
         )
     if question_ids:
+        await exam_service.ensure_exam_editable(db, exam)
         subject = require_subject(exam.subject)
         # Tính giới hạn trên tổng số câu của đề (câu đã có + câu thêm mới).
         existing = await exam_service.get_exam_questions(db, exam.id)

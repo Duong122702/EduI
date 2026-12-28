@@ -1,5 +1,6 @@
 from collections import Counter
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -7,6 +8,8 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.app.constant.codes import ExamRoomCodes
+from src.app.constant.statuses import ExamStatus, resolve_exam_status
 from src.app.constant.subject_rules import (
     SUBJECT_RULES,
     Subject,
@@ -14,6 +17,7 @@ from src.app.constant.subject_rules import (
     resolve_subject,
 )
 from src.app.core.exceptions import CustomAPIException
+from src.app.crud.crud_exam_rooms import exam_room_crud
 from src.app.crud.crud_exams import ExamCRUD
 from src.app.crud.crud_questions import QuestionCRUD
 from src.app.model.exams import Exam
@@ -77,6 +81,28 @@ def _pairs(questions: Iterable[_QuestionLike]) -> list[tuple[str | None, bool]]:
     return [(q.question_type, bool(q.is_passage)) for q in questions]
 
 
+def ensure_exam_ready(questions: Iterable[Questions]) -> None:
+    """
+    Đề đủ điều kiện để chốt (published) / mở phòng thi: có ít nhất một câu thật
+    và câu nào cũng có đáp án đúng. Đoạn văn chung không tính.
+    """
+    real = [q for q in questions if not q.is_passage]
+    if not real:
+        raise CustomAPIException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code=ExamRoomCodes.EXAM_EMPTY,
+            message="Đề chưa có câu hỏi nào",
+        )
+    missing = [q for q in real if not (q.correct_answer or "").strip()]
+    if missing:
+        raise CustomAPIException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code=ExamRoomCodes.EXAM_MISSING_ANSWER,
+            message=f"Còn {len(missing)} câu hỏi chưa có đáp án đúng",
+            details={"question_ids": [str(q.id) for q in missing]},
+        )
+
+
 class ExamService:
     async def get_all_exam(
         self,
@@ -103,6 +129,70 @@ class ExamService:
                 code="FORBIDDEN",
                 message="Bạn không có quyền thao tác trên đề thi này",
             )
+        return exam
+
+    async def ensure_exam_editable(self, db: AsyncSession, exam: Exam) -> None:
+        """
+        Đề đã dùng trong phòng thi thì khoá câu hỏi (thêm / gỡ): các mã đề đã sinh
+        và bài làm của học sinh dựa trên đúng bộ câu này. Phòng không mở lại được,
+        nên khoá là vĩnh viễn; muốn đổi câu thì tạo đề mới.
+        """
+        room_codes = await ExamCRUD().get_room_codes_of_exam(db, exam.id)
+        if room_codes:
+            raise CustomAPIException(
+                status_code=status.HTTP_409_CONFLICT,
+                code=ExamRoomCodes.EXAM_IN_USE,
+                message="Không thể thay đổi câu hỏi vì đề đã được dùng trong phòng thi "
+                f"{', '.join(room_codes)}. Hãy tạo đề mới nếu cần thay đổi.",
+                details={"room_codes": room_codes},
+            )
+
+    async def change_exam_status(
+        self,
+        db: AsyncSession,
+        exam_id: UUID,
+        teacher_id: UUID,
+        new_status: ExamStatus,
+        now: datetime | None = None,
+    ) -> Exam:
+        """
+        Đổi trạng thái đề:
+        - -> published: đề phải có câu hỏi và đủ đáp án.
+        - -> draft: chặn nếu đề đã từng dùng trong phòng thi.
+        - -> archived: chặn nếu đề còn phòng sắp diễn ra / đang thi.
+        """
+        exam = await self.get_owned_exam(db, exam_id, teacher_id)
+        if resolve_exam_status(exam.status) == new_status:
+            return exam
+
+        crud = ExamCRUD()
+        if new_status == ExamStatus.PUBLISHED:
+            ensure_exam_ready(q for _, q in await crud.get_exam_question_rows(db, exam.id))
+        elif new_status == ExamStatus.DRAFT:
+            room_codes = await crud.get_room_codes_of_exam(db, exam.id)
+            if room_codes:
+                raise CustomAPIException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    code=ExamRoomCodes.INVALID_STATUS_TRANSITION,
+                    message="Không thể chuyển đề về bản nháp vì đề đã được dùng trong "
+                    f"phòng thi {', '.join(room_codes)}",
+                    details={"room_codes": room_codes},
+                )
+        elif new_status == ExamStatus.ARCHIVED:
+            open_codes = await exam_room_crud.get_open_room_codes(
+                db, exam.id, now or datetime.now(UTC)
+            )
+            if open_codes:
+                raise CustomAPIException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    code=ExamRoomCodes.INVALID_STATUS_TRANSITION,
+                    message="Không thể lưu trữ đề vì còn phòng thi chưa kết thúc: "
+                    f"{', '.join(open_codes)}",
+                    details={"room_codes": open_codes},
+                )
+
+        exam.status = new_status.value
+        await db.commit()
         return exam
 
     async def get_exam_questions_view(
@@ -135,16 +225,7 @@ class ExamService:
         """
         exam = await self.get_owned_exam(db, exam_id, teacher_id)
         crud = ExamCRUD()
-
-        room_codes = await crud.get_room_codes_of_exam(db, exam.id)
-        if room_codes:
-            raise CustomAPIException(
-                status_code=status.HTTP_409_CONFLICT,
-                code="EXAM_IN_USE",
-                message="Không thể gỡ câu hỏi vì đề đang được dùng trong phòng thi "
-                f"{', '.join(room_codes)}. Hãy gỡ đề khỏi phòng thi trước.",
-                details={"room_codes": room_codes},
-            )
+        await self.ensure_exam_editable(db, exam)
 
         rows = await crud.get_exam_question_rows(db, exam.id)
         in_exam = {q.id: q for _, q in rows}
