@@ -1,6 +1,7 @@
 // Khớp với schemas/student_exam của backend (camelCase).
-// Phía học sinh: không có mật khẩu phòng, đáp án đúng hay lời giải.
-import type { RoomStatus } from './examRoom.model';
+// Phía học sinh: không có mật khẩu phòng. Đáp án, lời giải và điểm chỉ có
+// sau khi nộp và khi cấu hình phòng cho phép.
+import type { ResultVisibility, RoomStatus } from './examRoom.model';
 
 export type SubmissionStatus = 'doing' | 'submitted' | 'graded';
 
@@ -21,6 +22,8 @@ export interface RoomLookup {
   attemptsUsed: number;
   /** Bài đang làm dở: vào lại không cần mật khẩu. */
   activeSubmissionId: string | null;
+  /** Bài nộp gần nhất: để xem lại kết quả. */
+  lastSubmissionId: string | null;
   serverTime: string;
 }
 
@@ -47,6 +50,26 @@ export interface ExamQuestion {
   options: Record<string, ExamOption> | null;
 }
 
+/** Câu hỏi khi xem lại bài (đáp án đã công bố). Nhãn theo mã đề. */
+export interface ReviewQuestion extends ExamQuestion {
+  answer: string | null;
+  correctAnswer: string | null;
+  explanation: string | null;
+  isCorrect: boolean | null;
+  /** Đúng/Sai: số ý đúng / tổng số ý. */
+  correctParts: number | null;
+  totalParts: number | null;
+  /** null khi giáo viên không công bố điểm. */
+  score: number | null;
+  maxScore: number | null;
+}
+
+export interface SubmissionResult {
+  score: number;
+  maxScore: number;
+  correctCount: number;
+}
+
 export interface Submission {
   id: string;
   status: SubmissionStatus;
@@ -67,6 +90,13 @@ export interface Submission {
   questions: ExamQuestion[];
   /** questionId -> câu trả lời theo nhãn hiển thị. */
   answers: Record<string, string>;
+  scoreVisibility: ResultVisibility;
+  answersVisibility: ResultVisibility;
+  roomEndTime: string | null;
+  /** null: chưa chấm xong hoặc chưa được xem điểm. */
+  result: SubmissionResult | null;
+  /** Rỗng: chưa được xem đáp án. */
+  review: ReviewQuestion[];
 }
 
 export interface AnswerItem {

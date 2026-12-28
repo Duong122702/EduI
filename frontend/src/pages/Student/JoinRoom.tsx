@@ -10,6 +10,7 @@ import {
   Info,
   Loader2,
   Lock,
+  Trophy,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import {
@@ -255,17 +256,36 @@ function Notice({
   );
 }
 
-function JoinAction({
-  room,
-  status,
-  now,
-  onResume,
-}: {
+interface JoinActionProps {
   room: RoomLookup;
   status: RoomStatus;
   now: Date;
   onResume: (submissionId: string) => void;
-}) {
+}
+
+function JoinAction(props: JoinActionProps) {
+  const { room } = props;
+  const resultId = room.activeSubmissionId ? null : room.lastSubmissionId;
+  return (
+    <div className="space-y-4">
+      <JoinActionBody {...props} />
+      {resultId && (
+        <Button
+          asChild
+          variant="outline"
+          className="border-ink/20 text-ink hover:bg-ink/5"
+        >
+          <Link to={`/exam/${resultId}`}>
+            <Trophy className="size-4" aria-hidden="true" />
+            Xem kết quả bài đã nộp
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function JoinActionBody({ room, status, now, onResume }: JoinActionProps) {
   if (room.activeSubmissionId) {
     const id = room.activeSubmissionId;
     return (

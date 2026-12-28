@@ -19,6 +19,7 @@ import {
   getSubjectPaths,
 } from '@/constants/subjectPaths';
 import { EditRoomSheet } from '@/features/examroom/components/EditRoomSheet';
+import { RoomScoreTable } from '@/features/examroom/components/RoomScoreTable';
 import { RoomStatusBadge } from '@/features/examroom/components/RoomStatusBadge';
 import {
   VISIBILITY_TEXT,
@@ -151,6 +152,10 @@ function RoomView({ room, now }: { room: ExamRoomDetail; now: Date }) {
         </div>
         <Settings room={room} />
       </div>
+
+      {room.participantCount > 0 && (
+        <RoomScoreTable roomId={room.id} status={status} />
+      )}
 
       <EditRoomSheet
         room={editing ? room : null}

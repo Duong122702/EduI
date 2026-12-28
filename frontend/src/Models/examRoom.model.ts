@@ -86,3 +86,35 @@ export interface UpdateRoomPayload {
   password?: string | null;
   settings?: RoomSettings;
 }
+
+/** Một bài làm trong bảng điểm của phòng. */
+export interface RoomSubmission {
+  id: string;
+  studentId: string;
+  studentName: string | null;
+  studentEmail: string;
+  /** Lượt thứ mấy của học sinh này (1, 2, ...). */
+  attempt: number;
+  paperCode: string;
+  status: 'doing' | 'submitted' | 'graded';
+  startedAt: string;
+  submittedAt: string | null;
+  answeredCount: number;
+  correctCount: number;
+  /** null khi bài chưa nộp / chưa chấm. */
+  score: number | null;
+}
+
+export interface ScoreStats {
+  gradedCount: number;
+  average: number | null;
+  highest: number | null;
+  lowest: number | null;
+}
+
+export interface RoomSubmissions {
+  maxScore: number;
+  questionCount: number;
+  stats: ScoreStats;
+  submissions: RoomSubmission[];
+}

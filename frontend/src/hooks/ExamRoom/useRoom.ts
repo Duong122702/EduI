@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRoomApi } from '@/api/examRoom/getRoom.api';
+import { getRoomApi, getRoomSubmissionsApi } from '@/api/examRoom/getRoom.api';
+import type { RoomStatus } from '@/Models/examRoom.model';
 
 export type RoomErrorKind = 'not_found' | 'forbidden' | 'other';
 
@@ -27,4 +28,18 @@ export const useRoom = (roomId: string | undefined) =>
     },
     // Phòng không tồn tại / không phải của mình: thử lại cũng vô ích.
     retry: (count, error) => roomErrorKind(error) === 'other' && count < 2,
+  });
+
+export const roomSubmissionsKey = (roomId: string) =>
+  ['rooms', 'submissions', roomId] as const;
+
+/** Bảng điểm của phòng; tự làm mới khi phòng đang thi (học sinh đang nộp). */
+export const useRoomSubmissions = (
+  roomId: string,
+  status: RoomStatus | undefined
+) =>
+  useQuery({
+    queryKey: roomSubmissionsKey(roomId),
+    queryFn: async () => (await getRoomSubmissionsApi(roomId)).data.data,
+    refetchInterval: status === 'ongoing' ? 30_000 : false,
   });

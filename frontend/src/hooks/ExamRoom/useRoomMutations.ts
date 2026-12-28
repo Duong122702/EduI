@@ -17,6 +17,10 @@ import type {
 function storeRoom(queryClient: QueryClient, room: ExamRoomDetail) {
   queryClient.setQueryData(['rooms', 'detail', room.id], room);
   queryClient.invalidateQueries({ queryKey: ['rooms', 'list'] });
+  // Đóng phòng nộp và chấm các bài đang làm; đổi giờ thì có thể có bài quá hạn.
+  queryClient.invalidateQueries({
+    queryKey: ['rooms', 'submissions', room.id],
+  });
 }
 
 export const useUpdateRoom = (roomId: string) => {

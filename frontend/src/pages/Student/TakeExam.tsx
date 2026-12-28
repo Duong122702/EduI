@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -19,13 +19,13 @@ import {
 import { AnswerSheet } from '@/features/studentexam/components/AnswerSheet';
 import { ExamCountdown } from '@/features/studentexam/components/ExamCountdown';
 import { ExamQuestionCard } from '@/features/studentexam/components/ExamQuestionCard';
+import { SubmissionResultView } from '@/features/studentexam/components/SubmissionResultView';
 import { SubmitExamDialog } from '@/features/studentexam/components/SubmitExamDialog';
 import {
   buildSections,
   countAnswered,
 } from '@/features/studentexam/examLayout';
 import {
-  clearAnswerBackup,
   useExamAnswers,
   type SaveState,
 } from '@/hooks/StudentExam/useExamAnswers';
@@ -35,11 +35,10 @@ import {
 } from '@/hooks/StudentExam/useStudentRoom';
 import type { Submission } from '@/Models/studentExam.model';
 import { cn } from '@/lib/utils';
-import { formatDateTime } from '@/utils/dateTime';
 
 export const TakeExam = () => {
   const { submissionId } = useParams<{ submissionId: string }>();
-  const { data, isPending, error, refetch, dataUpdatedAt } =
+  const { data, isPending, isFetching, error, refetch, dataUpdatedAt } =
     useSubmission(submissionId);
 
   if (!data) {
@@ -60,7 +59,11 @@ export const TakeExam = () => {
   if (data.status !== 'doing') {
     return (
       <ExamShell>
-        <SubmittedView submission={data} />
+        <SubmissionResultView
+          submission={data}
+          onRefresh={() => void refetch()}
+          refreshing={isFetching}
+        />
       </ExamShell>
     );
   }
@@ -398,47 +401,6 @@ function TimeUpOverlay({
           </p>
         )}
       </div>
-    </div>
-  );
-}
-
-function SubmittedView({ submission }: { submission: Submission }) {
-  useEffect(() => {
-    clearAnswerBackup(submission.id);
-  }, [submission.id]);
-
-  return (
-    <section className="border-ink/10 mx-auto max-w-md rounded-3xl border bg-white px-6 py-8 text-center">
-      <span className="bg-ink/10 text-ink mx-auto flex size-12 items-center justify-center rounded-full">
-        <CheckCircle2 className="size-6" aria-hidden="true" />
-      </span>
-      <h1 className="text-graphite mt-4 text-xl font-semibold">Đã nộp bài</h1>
-      <p className="text-graphite/70 mt-1 text-sm">{submission.examTitle}</p>
-
-      <dl className="border-ink/10 divide-ink/10 mt-6 divide-y rounded-2xl border text-left text-sm">
-        <Row label="Phòng thi" value={submission.roomName} />
-        <Row label="Mã đề" value={submission.paperCode} />
-        <Row
-          label="Đã làm"
-          value={`${submission.answeredCount}/${submission.questionCount} câu`}
-        />
-        {submission.submittedAt && (
-          <Row label="Nộp lúc" value={formatDateTime(submission.submittedAt)} />
-        )}
-      </dl>
-
-      <Button asChild variant="dark" className="mt-6">
-        <Link to="/dashboard">Về trang tổng quan</Link>
-      </Button>
-    </section>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-4 py-2.5">
-      <dt className="text-graphite/60">{label}</dt>
-      <dd className="text-graphite font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
