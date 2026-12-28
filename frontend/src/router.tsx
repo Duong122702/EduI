@@ -6,6 +6,10 @@ import Auth from './pages/Auth/Auth';
 import DashBoardLayout from './layouts/DashBoardLayout';
 import QuestionBank from './pages/Teacher/QuestionBank';
 import { ExamRoom } from './pages/Teacher/ExamRoom';
+import { Rooms } from './pages/Teacher/Rooms';
+import { RoomDetail } from './pages/Teacher/RoomDetail';
+import Overview from './pages/Dashboard/Overview';
+import { useSessionCheck } from './hooks/Auth/useSessionCheck';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[]; // Danh sách role được phép truy cập
@@ -14,6 +18,8 @@ interface ProtectedRouteProps {
 const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const role = useAuthStore((state) => state.user?.role);
+  // Trạng thái lưu ở trình duyệt có thể đã cũ: xác thực lại phiên với server
+  useSessionCheck(isAuthenticated);
 
   if (!isAuthenticated) {
     return <Navigate to="/auth" replace />;
@@ -41,12 +47,13 @@ export const router = createBrowserRouter([
     // errorElement: <NotFound />, // Tự động hiển thị trang này nếu URL sai hoặc code lỗi
     children: [
       {
-        index: true,
-        element: <Home />,
-      },
-      {
+        // Trang chủ và /auth chỉ dành cho khách: đã đăng nhập thì vào thẳng /dashboard
         element: <PublicOnlyRoute />,
         children: [
+          {
+            index: true,
+            element: <Home />,
+          },
           {
             path: 'auth',
             element: <Auth />,
@@ -64,12 +71,20 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
-            //element: <DashboardHome />,
+            element: <Overview />,
           },
           // các Route dành cho Giảng viên (TEACHER)
           {
             path: 'exams', // Khớp với NavItem to="/dashboard/exams"
             element: <ExamRoom />,
+          },
+          {
+            path: 'rooms', // Khớp với NavItem to="/dashboard/rooms"
+            element: <Rooms />,
+          },
+          {
+            path: 'rooms/:roomId',
+            element: <RoomDetail />,
           },
           {
             path: 'questions', // Khớp với NavItem to="/dashboard/questions"

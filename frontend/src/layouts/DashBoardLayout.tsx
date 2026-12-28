@@ -22,8 +22,13 @@ const NAV_BY_ROLE: Record<UserRole, NavEntry[]> = {
     },
     {
       iconName: 'iconDocument',
-      title: 'Đề thi & phòng thi',
+      title: 'Đề thi',
       to: '/dashboard/exams',
+    },
+    {
+      iconName: 'iconCalender',
+      title: 'Phòng thi',
+      to: '/dashboard/rooms',
     },
     {
       iconName: 'iconDatabase',
