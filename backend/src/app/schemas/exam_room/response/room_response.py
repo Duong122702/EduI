@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from src.app.constant.statuses import RoomStatus
+from src.app.constant.statuses import RoomStatus, SubmissionStatus
 from src.app.schemas.base import AppBaseModel
 from src.app.schemas.exam_room.room_settings import RoomSettings
 
@@ -45,3 +45,38 @@ class PaperSummary(AppBaseModel):
 
 class RoomDetailResponse(RoomResponse):
     papers: list[PaperSummary] = []
+
+
+class RoomSubmissionItem(AppBaseModel):
+    """Một bài làm trong bảng điểm của phòng."""
+
+    id: uuid.UUID
+    student_id: uuid.UUID
+    student_name: str | None
+    student_email: str
+    # Lượt thứ mấy của học sinh này trong phòng (1, 2, ...).
+    attempt: int
+    paper_code: str
+    status: SubmissionStatus
+    started_at: datetime
+    submitted_at: datetime | None
+    answered_count: int
+    correct_count: int
+    # null khi bài chưa nộp / chưa chấm.
+    score: float | None
+
+
+class ScoreStats(AppBaseModel):
+    """Thống kê trên các bài đã chấm (mỗi bài một dòng, kể cả nhiều lượt)."""
+
+    graded_count: int
+    average: float | None
+    highest: float | None
+    lowest: float | None
+
+
+class RoomSubmissionsResponse(AppBaseModel):
+    max_score: float
+    question_count: int
+    stats: ScoreStats
+    submissions: list[RoomSubmissionItem]

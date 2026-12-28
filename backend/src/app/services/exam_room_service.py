@@ -19,11 +19,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app.constant.codes import ExamRoomCodes
-from src.app.constant.statuses import ExamStatus, RoomStatus, resolve_exam_status
+from src.app.constant.statuses import (
+    ExamStatus,
+    RoomStatus,
+    SubmissionStatus,
+    resolve_exam_status,
+)
 from src.app.core.exceptions import CustomAPIException
 from src.app.crud.crud_exam_rooms import RoomRow, exam_room_crud
 from src.app.crud.crud_exams import ExamCRUD
-from src.app.crud.crud_submissions import submission_crud
+from src.app.crud.crud_submissions import RoomSubmissionRow, submission_crud
 from src.app.model.exam_papers import ExamPaper
 from src.app.model.exam_rooms import ExamRoom
 from src.app.model.paper_questions import PaperQuestion
@@ -33,11 +38,19 @@ from src.app.schemas.exam_room.response.room_response import (
     RoomDetailResponse,
     RoomListResponse,
     RoomResponse,
+    RoomSubmissionItem,
+    RoomSubmissionsResponse,
+    ScoreStats,
 )
 from src.app.schemas.exam_room.room_filter_schema import RoomFilter
 from src.app.schemas.exam_room.room_settings import RoomSettings
 from src.app.schemas.exam_room.update_room_schema import UpdateRoomSchema
 from src.app.services.exam_service import ensure_exam_ready, exam_service
+from src.app.services.grading_service import (
+    finalize_and_grade,
+    grade_pending,
+    round_score,
+)
 from src.app.services.paper_shuffle_service import (
     GeneratedPaper,
     ShuffleConfig,
@@ -450,7 +463,7 @@ class ExamRoomService:
     ) -> RoomDetailResponse:
         """
         R8. Đóng phòng sớm, vĩnh viễn (không mở lại). Bài đang làm được nộp hộ
-        tại thời điểm đóng.
+        tại thời điểm đóng và chấm luôn.
         """
         now = now or datetime.now(UTC)
         row = await self._get_owned_row(db, room_id, teacher_id, for_update=True)
@@ -465,8 +478,46 @@ class ExamRoomService:
         # Bài đã quá hạn nộp: giờ nộp là hạn nộp; bài còn giờ: nộp tại lúc đóng.
         await submission_crud.finalize_expired(db, now, timedelta(0), room_id=room_id)
         await exam_room_crud.submit_doing_submissions(db, room_id, now)
+        await grade_pending(db, room_id=room_id)
         await db.commit()
         return await self.get_room_detail(db, room_id, teacher_id, now)
+
+    async def list_room_submissions(
+        self,
+        db: AsyncSession,
+        room_id: UUID,
+        teacher_id: UUID,
+        now: datetime | None = None,
+    ) -> RoomSubmissionsResponse:
+        """R10. Bảng điểm của phòng: mọi bài làm kèm điểm và thống kê."""
+        now = now or datetime.now(UTC)
+        row = await self._get_owned_row(db, room_id, teacher_id)
+        await _finalize_expired(db, now, room_id=room_id)
+        rows = await submission_crud.list_room_submissions(db, room_id)
+        max_score = await submission_crud.exam_max_score(db, row.exam.id)
+        papers = await exam_room_crud.get_paper_summaries(db, room_id)
+
+        attempts: dict[UUID, int] = {}
+        items: list[RoomSubmissionItem] = []
+        for item in sorted(rows, key=lambda r: r.submission.started_at):
+            student_id = item.submission.student_id
+            attempts[student_id] = attempts.get(student_id, 0) + 1
+            items.append(_submission_item(item, attempts[student_id]))
+        order = {item.submission.id: index for index, item in enumerate(rows)}
+        items.sort(key=lambda item: order[item.id])
+
+        scores = [item.score for item in items if item.score is not None]
+        return RoomSubmissionsResponse(
+            max_score=round_score(max_score) or 0.0,
+            question_count=papers[0][1] if papers else 0,
+            stats=ScoreStats(
+                graded_count=len(scores),
+                average=round(sum(scores) / len(scores), 2) if scores else None,
+                highest=max(scores) if scores else None,
+                lowest=min(scores) if scores else None,
+            ),
+            submissions=items,
+        )
 
     async def delete_room(
         self,
@@ -500,11 +551,30 @@ class ExamRoomService:
 
 async def _finalize_expired(db: AsyncSession, now: datetime, **scope: UUID) -> None:
     """
-    Nộp hộ bài đã quá hạn nộp trước khi đếm số học sinh đang làm / đã nộp
-    (không có tiến trình chạy nền nào làm việc này).
+    Nộp hộ (và chấm) bài đã quá hạn nộp trước khi đếm số học sinh đang làm /
+    đã nộp (không có tiến trình chạy nền nào làm việc này).
     """
-    if await submission_crud.finalize_expired(db, now, **scope):
+    if await finalize_and_grade(db, now, **scope):
         await db.commit()
+
+
+def _submission_item(row: RoomSubmissionRow, attempt: int) -> RoomSubmissionItem:
+    submission = row.submission
+    graded = submission.status == SubmissionStatus.GRADED.value
+    return RoomSubmissionItem(
+        id=submission.id,
+        student_id=submission.student_id,
+        student_name=row.student_name,
+        student_email=row.student_email,
+        attempt=attempt,
+        paper_code=row.paper_code,
+        status=submission.status,
+        started_at=submission.started_at,
+        submitted_at=submission.submitted_at,
+        answered_count=row.answered_count,
+        correct_count=row.correct_count,
+        score=round_score(submission.total_score) if graded else None,
+    )
 
 
 def _has_submissions(action: str) -> CustomAPIException:

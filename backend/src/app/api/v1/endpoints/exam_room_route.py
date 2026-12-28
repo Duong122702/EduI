@@ -11,6 +11,7 @@ from src.app.schemas.exam_room.create_room_schema import CreateRoomSchema
 from src.app.schemas.exam_room.response.room_response import (
     RoomDetailResponse,
     RoomListResponse,
+    RoomSubmissionsResponse,
 )
 from src.app.schemas.exam_room.room_filter_schema import RoomFilter
 from src.app.schemas.exam_room.update_room_schema import UpdateRoomSchema
@@ -62,6 +63,20 @@ async def get_room_route(
 ) -> APIResponse[RoomDetailResponse]:
     room = await exam_room_service.get_room_detail(db, room_id, teacher.id)
     return APIResponse(data=room, message="Lấy thông tin phòng thi thành công")
+
+
+@router.get(
+    "/{room_id}/submissions",
+    response_model=APIResponse[RoomSubmissionsResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def list_room_submissions_route(
+    room_id: UUID,
+    teacher: Annotated[User, Depends(get_current_teacher)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse[RoomSubmissionsResponse]:
+    data = await exam_room_service.list_room_submissions(db, room_id, teacher.id)
+    return APIResponse(data=data, message="Lấy bảng điểm phòng thi thành công")
 
 
 @router.patch(
