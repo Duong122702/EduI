@@ -23,6 +23,7 @@ from src.app.constant.statuses import ExamStatus, RoomStatus, resolve_exam_statu
 from src.app.core.exceptions import CustomAPIException
 from src.app.crud.crud_exam_rooms import RoomRow, exam_room_crud
 from src.app.crud.crud_exams import ExamCRUD
+from src.app.crud.crud_submissions import submission_crud
 from src.app.model.exam_papers import ExamPaper
 from src.app.model.exam_rooms import ExamRoom
 from src.app.model.paper_questions import PaperQuestion
@@ -357,6 +358,7 @@ class ExamRoomService:
     ) -> RoomListResponse:
         """R4. Danh sách phòng thi của các đề do giáo viên tạo."""
         now = now or datetime.now(UTC)
+        await _finalize_expired(db, now, teacher_id=teacher_id)
         rows, total = await exam_room_crud.list_room_rows(
             db, teacher_id, params, now, page, page_size
         )
@@ -392,6 +394,7 @@ class ExamRoomService:
     ) -> RoomDetailResponse:
         """R5. Chi tiết phòng: cấu hình, mật khẩu, các mã đề, số học sinh."""
         now = now or datetime.now(UTC)
+        await _finalize_expired(db, now, teacher_id=teacher_id, room_id=room_id)
         row = await self._get_owned_row(db, room_id, teacher_id)
         papers = await exam_room_crud.get_paper_summaries(db, room_id)
         return RoomDetailResponse(
@@ -459,6 +462,8 @@ class ExamRoomService:
                 message=f"{_STATUS_PHRASE[current]}, không cần đóng nữa",
             )
         row.room.closed_at = now
+        # Bài đã quá hạn nộp: giờ nộp là hạn nộp; bài còn giờ: nộp tại lúc đóng.
+        await submission_crud.finalize_expired(db, now, timedelta(0), room_id=room_id)
         await exam_room_crud.submit_doing_submissions(db, room_id, now)
         await db.commit()
         return await self.get_room_detail(db, room_id, teacher_id, now)
@@ -491,6 +496,15 @@ class ExamRoomService:
             # Học sinh vừa vào phòng đúng lúc xoá.
             await db.rollback()
             raise _has_submissions("xoá") from exc
+
+
+async def _finalize_expired(db: AsyncSession, now: datetime, **scope: UUID) -> None:
+    """
+    Nộp hộ bài đã quá hạn nộp trước khi đếm số học sinh đang làm / đã nộp
+    (không có tiến trình chạy nền nào làm việc này).
+    """
+    if await submission_crud.finalize_expired(db, now, **scope):
+        await db.commit()
 
 
 def _has_submissions(action: str) -> CustomAPIException:

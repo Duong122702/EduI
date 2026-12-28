@@ -1,6 +1,12 @@
 from fastapi import APIRouter
 
-from src.app.api.v1.endpoints import auth, exam_room_route, exam_route, question_route
+from src.app.api.v1.endpoints import (
+    auth,
+    exam_room_route,
+    exam_route,
+    question_route,
+    student_exam_route,
+)
 
 api_router = APIRouter()
 
@@ -17,4 +23,9 @@ api_router.include_router(
 )
 api_router.include_router(
     exam_room_route.router, prefix="/rooms", tags=["Phòng thi (Exam rooms)"]
+)
+api_router.include_router(
+    student_exam_route.router,
+    prefix="/student",
+    tags=["Học sinh làm bài (Student exam)"],
 )

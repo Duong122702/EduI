@@ -73,6 +73,19 @@ async def get_current_teacher(
     return current_user
 
 
+async def get_current_student(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Chỉ học sinh mới vào phòng thi và làm bài."""
+    if current_user.role != "student":
+        raise CustomAPIException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="FORBIDDEN",
+            message="Chỉ tài khoản học sinh mới vào phòng thi được",
+        )
+    return current_user
+
+
 async def get_user_role(
     user_id: str, db: Annotated[AsyncSession, Depends(get_db)]
 ) -> str | None:
