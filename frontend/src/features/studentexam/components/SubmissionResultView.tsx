@@ -1,6 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Clock, Loader2, RotateCw } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Loader2,
+  RotateCw,
+  ShieldAlert,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { clearAnswerBackup } from '@/hooks/StudentExam/useExamAnswers';
 import type { Submission } from '@/Models/studentExam.model';
@@ -47,6 +53,20 @@ export function SubmissionResultView({
         </span>
         <h1 className="text-graphite mt-4 text-xl font-semibold">Đã nộp bài</h1>
         <p className="text-graphite/70 mt-1 text-sm">{submission.examTitle}</p>
+
+        {submission.autoSubmitted && (
+          <p
+            role="status"
+            className="border-pen/25 bg-pen/5 text-graphite mt-5 flex items-start gap-2 rounded-2xl border px-4 py-3 text-left text-sm"
+          >
+            <ShieldAlert
+              className="text-pen mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            Bài được nộp tự động vì bạn rời khỏi trang làm bài{' '}
+            {submission.violationCount} lần, quá số lần phòng thi cho phép.
+          </p>
+        )}
 
         {result ? (
           <div className="bg-sheet mt-6 rounded-2xl px-4 py-5">

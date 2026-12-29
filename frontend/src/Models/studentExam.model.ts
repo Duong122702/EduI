@@ -5,6 +5,22 @@ import type { ResultVisibility, RoomStatus } from './examRoom.model';
 
 export type SubmissionStatus = 'doing' | 'submitted' | 'graded';
 
+/** Luật rời trang của phòng; null khi phòng không ghi nhận. */
+export interface StudentAntiCheat {
+  maxViolations: number;
+  autoSubmitOnExceed: boolean;
+}
+
+export type ViolationType = 'tab_hidden' | 'window_blur';
+
+export interface ViolationResult {
+  violationCount: number;
+  maxViolations: number;
+  /** Lần này vượt quá số lần cho phép: bài đã bị nộp. */
+  autoSubmitted: boolean;
+  status: SubmissionStatus;
+}
+
 export interface RoomLookup {
   roomCode: string;
   name: string;
@@ -24,6 +40,7 @@ export interface RoomLookup {
   activeSubmissionId: string | null;
   /** Bài nộp gần nhất: để xem lại kết quả. */
   lastSubmissionId: string | null;
+  antiCheat: StudentAntiCheat | null;
   serverTime: string;
 }
 
@@ -97,6 +114,10 @@ export interface Submission {
   result: SubmissionResult | null;
   /** Rỗng: chưa được xem đáp án. */
   review: ReviewQuestion[];
+  antiCheat: StudentAntiCheat | null;
+  violationCount: number;
+  /** Bài bị nộp tự động vì rời trang quá số lần. */
+  autoSubmitted: boolean;
 }
 
 export interface AnswerItem {

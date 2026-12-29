@@ -19,6 +19,7 @@ import {
 } from '@/constants/subjectPaths';
 import { RoomStatusBadge } from '@/features/examroom/components/RoomStatusBadge';
 import { JoinCodeForm } from '@/features/studentexam/components/JoinCodeForm';
+import { leaveRuleText } from '@/features/studentexam/leaveRules';
 import {
   apiErrorCode,
   normalizeRoomCode,
@@ -204,6 +205,17 @@ function RoomCard({
             ? 'Một lượt'
             : `${room.maxAttempts} lượt (đã nộp ${room.attemptsUsed})`}
         </Fact>
+        {room.antiCheat && (
+          <div className="sm:col-span-2">
+            <dt className="text-graphite/60 text-xs font-medium">
+              Rời trang làm bài
+            </dt>
+            <dd className="text-graphite mt-0.5 text-sm">
+              Chuyển tab, thu nhỏ cửa sổ hay mở ứng dụng khác đều được ghi nhận.{' '}
+              {leaveRuleText(room.antiCheat)}
+            </dd>
+          </div>
+        )}
       </dl>
 
       <div className="border-ink/10 border-t p-6">

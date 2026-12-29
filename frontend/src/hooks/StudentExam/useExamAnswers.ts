@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  reportViolationApi,
   saveAnswersApi,
   submitExamApi,
 } from '@/api/studentExam/studentExam.api';
-import type { AnswerItem, Submission } from '@/Models/studentExam.model';
+import type {
+  AnswerItem,
+  Submission,
+  ViolationResult,
+  ViolationType,
+} from '@/Models/studentExam.model';
 import { apiErrorMessage } from '@/utils/apiErrorMessage';
 import { apiErrorCode, submissionKey } from './useStudentRoom';
 
@@ -220,6 +226,49 @@ export function useExamAnswers(
     }
   }, [submissionId, queryClient]);
 
+  /**
+   * Báo server học sinh vừa rời trang. final: lần này có thể làm bài bị nộp,
+   * nên gửi kèm mọi câu chưa lưu và ngừng tự lưu (tránh request lưu đến sau
+   * ghi đè). Server nộp bài thì chuyển sang màn hình kết quả.
+   */
+  const reportViolation = useCallback(
+    async (
+      type: ViolationType,
+      { final }: { final: boolean }
+    ): Promise<ViolationResult | null> => {
+      if (finished.current) return null;
+      let unsaved: Pending = new Map();
+      if (final) {
+        clearTimer();
+        unsaved = new Map([...inFlight.current, ...pending.current]);
+      }
+      try {
+        const res = await reportViolationApi(
+          submissionId,
+          type,
+          toItems(unsaved)
+        );
+        const result = res.data.data;
+        if (result.autoSubmitted) {
+          pending.current = new Map();
+          writeBackup(submissionId, pending.current);
+          markFinished();
+        } else if (final && pending.current.size) {
+          void flush();
+        }
+        return result;
+      } catch (error) {
+        if (apiErrorCode(error) === 'SUBMISSION_FINISHED') {
+          markFinished();
+          return null;
+        }
+        if (final && pending.current.size) void flush();
+        throw error;
+      }
+    },
+    [submissionId, markFinished, flush]
+  );
+
   // Có mạng trở lại: lưu ngay những câu còn chờ.
   useEffect(() => {
     const onOnline = () => void flush();
@@ -254,5 +303,6 @@ export function useExamAnswers(
     submit,
     isSubmitting,
     submitError,
+    reportViolation,
   };
 }

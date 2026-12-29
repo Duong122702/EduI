@@ -19,6 +19,11 @@ import {
 import { AnswerSheet } from '@/features/studentexam/components/AnswerSheet';
 import { ExamCountdown } from '@/features/studentexam/components/ExamCountdown';
 import { ExamQuestionCard } from '@/features/studentexam/components/ExamQuestionCard';
+import {
+  LeaveCounter,
+  LeaveRuleNotice,
+  LeaveWarningDialog,
+} from '@/features/studentexam/components/LeaveWarning';
 import { SubmissionResultView } from '@/features/studentexam/components/SubmissionResultView';
 import { SubmitExamDialog } from '@/features/studentexam/components/SubmitExamDialog';
 import {
@@ -29,6 +34,7 @@ import {
   useExamAnswers,
   type SaveState,
 } from '@/hooks/StudentExam/useExamAnswers';
+import { useLeaveGuard } from '@/hooks/StudentExam/useLeaveGuard';
 import {
   apiErrorCode,
   useSubmission,
@@ -120,6 +126,7 @@ function ExamRunner({
     submit,
     isSubmitting,
     submitError,
+    reportViolation,
   } = useExamAnswers(submission, { onFinished });
   const { done, partial } = countAnswered(submission.questions, answers);
   const total = submission.questionCount;
@@ -127,6 +134,13 @@ function ExamRunner({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
+  const rules = submission.antiCheat;
+  const leave = useLeaveGuard({
+    rules,
+    initialCount: submission.violationCount,
+    paused: timeUp || isSubmitting,
+    report: reportViolation,
+  });
 
   // Câu cần tới sau khi đóng phiếu trả lời (mobile): đợi sheet đóng xong
   // mới cuộn và đặt focus, nếu không Radix trả focus về nút mở sheet.
@@ -170,6 +184,7 @@ function ExamRunner({
               </span>
             </p>
           </div>
+          {rules && <LeaveCounter rules={rules} count={leave.count} />}
           <SaveIndicator state={saveState} error={saveError} />
           <ExamCountdown
             deadline={submission.deadline}
@@ -196,6 +211,7 @@ function ExamRunner({
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <main className="min-w-0 space-y-8">
+          {rules && <LeaveRuleNotice rules={rules} />}
           {sections.map((section) => (
             <section key={section.title} aria-labelledby={`s-${section.title}`}>
               <div className="mb-3">
@@ -305,6 +321,14 @@ function ExamRunner({
         error={submitError}
         onConfirm={confirmSubmit}
       />
+
+      {rules && (
+        <LeaveWarningDialog
+          rules={rules}
+          count={timeUp ? null : leave.warning}
+          onClose={leave.dismissWarning}
+        />
+      )}
 
       {timeUp && (
         <TimeUpOverlay

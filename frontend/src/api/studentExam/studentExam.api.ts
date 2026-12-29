@@ -6,6 +6,8 @@ import type {
   RoomLookup,
   SaveAnswersResult,
   Submission,
+  ViolationResult,
+  ViolationType,
 } from '@/Models/studentExam.model';
 
 const roomPath = (roomCode: string) =>
@@ -41,4 +43,14 @@ export const submitExamApi = async (
   await axiosClient.post<ApiResponse<Submission>>(
     `/student/submissions/${submissionId}/submit`,
     { answers }
+  );
+
+export const reportViolationApi = async (
+  submissionId: string,
+  type: ViolationType,
+  answers: AnswerItem[]
+) =>
+  await axiosClient.post<ApiResponse<ViolationResult>>(
+    `/student/submissions/${submissionId}/violations`,
+    { type, answers }
   );
