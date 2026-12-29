@@ -1,4 +1,4 @@
-"""API của học sinh: tra cứu phòng, vào phòng, làm bài và nộp bài."""
+"""API của học sinh: tra cứu phòng, vào phòng, làm bài, nộp bài và ghi nhận rời trang."""
 
 from typing import Annotated
 from uuid import UUID
@@ -15,12 +15,15 @@ from src.app.schemas.student_exam.student_exam_response import (
     RoomLookupResponse,
     SaveAnswersResponse,
     SubmissionResponse,
+    ViolationResponse,
 )
 from src.app.schemas.student_exam.student_exam_schema import (
     JoinRoomSchema,
     SaveAnswersSchema,
     SubmitSchema,
+    ViolationSchema,
 )
+from src.app.services.anti_cheat import CheatEvent
 from src.app.services.student_exam_service import student_exam_service
 
 router = APIRouter()
@@ -112,3 +115,25 @@ async def submit_route(
         db, student.id, submission_id, data.answers
     )
     return APIResponse(data=submission, message="Đã nộp bài")
+
+
+@router.post(
+    "/submissions/{submission_id}/violations",
+    response_model=APIResponse[ViolationResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def record_violation_route(
+    submission_id: UUID,
+    student: Annotated[User, Depends(get_current_student)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    data: ViolationSchema,
+) -> APIResponse[ViolationResponse]:
+    result = await student_exam_service.record_violation(
+        db, student.id, submission_id, CheatEvent(data.type), data.answers
+    )
+    return APIResponse(
+        data=result,
+        message="Bài đã được nộp vì rời trang quá số lần cho phép"
+        if result.auto_submitted
+        else "Đã ghi nhận rời trang làm bài",
+    )

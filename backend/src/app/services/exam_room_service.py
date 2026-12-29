@@ -45,6 +45,11 @@ from src.app.schemas.exam_room.response.room_response import (
 from src.app.schemas.exam_room.room_filter_schema import RoomFilter
 from src.app.schemas.exam_room.room_settings import RoomSettings
 from src.app.schemas.exam_room.update_room_schema import UpdateRoomSchema
+from src.app.services.anti_cheat import (
+    auto_submitted,
+    count_violations,
+    violation_times,
+)
 from src.app.services.exam_service import ensure_exam_ready, exam_service
 from src.app.services.grading_service import (
     finalize_and_grade,
@@ -574,6 +579,9 @@ def _submission_item(row: RoomSubmissionRow, attempt: int) -> RoomSubmissionItem
         answered_count=row.answered_count,
         correct_count=row.correct_count,
         score=round_score(submission.total_score) if graded else None,
+        violation_count=count_violations(submission.cheat_logs),
+        violation_times=violation_times(submission.cheat_logs),
+        auto_submitted=auto_submitted(submission.cheat_logs),
     )
 
 

@@ -1,6 +1,7 @@
-"""Dữ liệu học sinh gửi lên khi vào phòng, lưu đáp án và nộp bài."""
+"""Dữ liệu học sinh gửi lên khi vào phòng, lưu đáp án, nộp bài và rời trang."""
 
 import uuid
+from typing import Literal
 
 from pydantic import Field, field_validator
 
@@ -42,3 +43,12 @@ class SaveAnswersSchema(AppBaseModel):
 
 class SubmitSchema(SaveAnswersSchema):
     """Nộp bài, kèm các câu trả lời chưa kịp lưu (nếu có)."""
+
+
+class ViolationSchema(SaveAnswersSchema):
+    """
+    Học sinh vừa rời khỏi trang làm bài. Kèm các câu trả lời chưa kịp lưu khi
+    lần này có thể làm bài bị nộp (để không mất câu trả lời).
+    """
+
+    type: Literal["tab_hidden", "window_blur"]
