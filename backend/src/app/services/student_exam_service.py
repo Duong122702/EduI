@@ -11,6 +11,8 @@ Nghiệp vụ phòng thi phía học sinh: tra cứu phòng bằng mã, vào ph�
 - Bài nộp được chấm ngay (grading_service) và chuyển sang `graded`. Điểm và
   đáp án chỉ trả cho học sinh khi cấu hình phòng cho phép (show_score /
   show_answers).
+- Rời khỏi trang làm bài được ghi vào cheat_logs (xem anti_cheat); vượt quá số
+  lần cho phép thì bài bị nộp ngay.
 """
 
 import logging
@@ -36,7 +38,7 @@ from src.app.model.paper_questions import PaperQuestion
 from src.app.model.questions import Questions
 from src.app.model.student_answers import StudentAnswer
 from src.app.model.submissions import Submission
-from src.app.schemas.exam_room.room_settings import RoomSettings
+from src.app.schemas.exam_room.room_settings import AntiCheatSettings, RoomSettings
 from src.app.schemas.student_exam.student_exam_response import (
     ExamOption,
     ExamQuestion,
@@ -44,12 +46,22 @@ from src.app.schemas.student_exam.student_exam_response import (
     ReviewQuestion,
     RoomLookupResponse,
     SaveAnswersResponse,
+    StudentAntiCheat,
     SubmissionResponse,
     SubmissionResult,
+    ViolationResponse,
 )
 from src.app.schemas.student_exam.student_exam_schema import (
     SHORT_ANSWER_MAX_LENGTH,
     AnswerItem,
+)
+from src.app.services.anti_cheat import (
+    MAX_LOGGED_VIOLATIONS,
+    CheatEvent,
+    auto_submitted,
+    count_violations,
+    exceeds_limit,
+    log_entry,
 )
 from src.app.services.exam_room_service import room_status
 from src.app.services.grading_service import (
@@ -279,6 +291,15 @@ def build_review(
     return review
 
 
+def student_anti_cheat(settings: AntiCheatSettings) -> StudentAntiCheat | None:
+    if not settings.detect_tab_switch:
+        return None
+    return StudentAntiCheat(
+        max_violations=settings.max_violations,
+        auto_submit_on_exceed=settings.auto_submit_on_exceed,
+    )
+
+
 def _display_or_none(
     question: Questions, value: str | None, option_order: Mapping[str, str]
 ) -> str | None:
@@ -375,6 +396,7 @@ class StudentExamService:
             attempts_used=len(finished),
             active_submission_id=active.id if active else None,
             last_submission_id=finished[-1].id if finished else None,
+            anti_cheat=student_anti_cheat(settings.anti_cheat),
             server_time=now,
         )
 
@@ -527,6 +549,60 @@ class StudentExamService:
             await grade_submissions(db, [submission_id])
         await db.commit()
         return await self._to_response(db, row, now)
+
+    async def record_violation(
+        self,
+        db: AsyncSession,
+        student_id: UUID,
+        submission_id: UUID,
+        event: CheatEvent,
+        answers: Sequence[AnswerItem],
+        now: datetime | None = None,
+    ) -> ViolationResponse:
+        """
+        Ghi một lần rời trang làm bài. Vượt quá số lần cho phép (và phòng bật
+        tự nộp) thì nộp bài ngay, kèm các câu trả lời gửi theo, rồi chấm luôn.
+        """
+        now = now or datetime.now(UTC)
+        row = await self._get_owned(db, student_id, submission_id, for_update=True)
+        submission = row.submission
+        if submission.status != SubmissionStatus.DOING.value:
+            await db.commit()
+            raise _submission_finished(time_up=False)
+        deadline = self._deadline(row)
+        if now > deadline + SUBMIT_GRACE:
+            await finalize_and_grade(db, now, SUBMIT_GRACE, submission_id=submission_id)
+            await db.commit()
+            raise _submission_finished(time_up=True)
+
+        rules = RoomSettings.from_db(row.room.settings).anti_cheat
+        logs = list(submission.cheat_logs or [])
+        count = count_violations(logs)
+        if answers:
+            converted = await self._convert_answers(db, row, answers)
+            await submission_crud.write_answers(db, submission_id, converted)
+
+        exceeded = False
+        if rules.detect_tab_switch and count < MAX_LOGGED_VIOLATIONS:
+            logs.append(log_entry(event, now))
+            count += 1
+            exceeded = exceeds_limit(rules, count)
+            if exceeded:
+                logs.append(log_entry(CheatEvent.AUTO_SUBMIT, now))
+                submission.status = SubmissionStatus.SUBMITTED.value
+                submission.submitted_at = min(now, deadline)
+            # Gán list mới để SQLAlchemy biết cột jsonb đã đổi.
+            submission.cheat_logs = logs
+            await db.flush()
+            if exceeded:
+                await grade_submissions(db, [submission_id])
+        await db.commit()
+        return ViolationResponse(
+            violation_count=count,
+            max_violations=rules.max_violations,
+            auto_submitted=exceeded,
+            status=SubmissionStatus.GRADED if exceeded else SubmissionStatus.DOING,
+        )
 
     # ------------------------------------------------------------------
 
@@ -695,6 +771,9 @@ class StudentExamService:
             room_end_time=row.room.end_time,
             result=result,
             review=review,
+            anti_cheat=student_anti_cheat(settings.anti_cheat),
+            violation_count=count_violations(submission.cheat_logs),
+            auto_submitted=auto_submitted(submission.cheat_logs),
         )
 
 

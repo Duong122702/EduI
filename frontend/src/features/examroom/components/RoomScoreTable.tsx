@@ -155,6 +155,8 @@ function ScoreRows({
   rows: RoomSubmission[];
   maxScore: number;
 }) {
+  // Phòng không ghi nhận rời trang (hoặc chưa ai rời): khỏi chiếm một cột.
+  const showLeaves = rows.some((row) => row.violationCount > 0);
   return (
     <div className="border-ink/10 mt-4 overflow-x-auto rounded-xl border">
       <table className="w-full min-w-[40rem] text-sm">
@@ -175,6 +177,11 @@ function ScoreRows({
             <th scope="col" className={cn(th, 'text-right')}>
               Đúng
             </th>
+            {showLeaves && (
+              <th scope="col" className={cn(th, 'text-right')}>
+                Rời trang
+              </th>
+            )}
             <th scope="col" className={cn(th, 'text-right')}>
               Điểm
             </th>
@@ -208,6 +215,11 @@ function ScoreRows({
               <td className="text-graphite/80 px-3 py-2.5 text-right tabular-nums">
                 {row.status === 'graded' ? row.correctCount : '—'}
               </td>
+              {showLeaves && (
+                <td className="px-3 py-2.5 text-right">
+                  <LeaveCell row={row} />
+                </td>
+              )}
               <td className="px-3 py-2.5 text-right">
                 {row.score !== null ? (
                   <span
@@ -229,5 +241,27 @@ function ScoreRows({
         </tbody>
       </table>
     </div>
+  );
+}
+
+function LeaveCell({ row }: { row: RoomSubmission }) {
+  if (row.violationCount === 0) {
+    return <span className="text-graphite/40">0</span>;
+  }
+  const times = row.violationTimes.map((at) => formatDateTime(at)).join('\n');
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      <span
+        className="text-pen cursor-help font-semibold tabular-nums underline decoration-dotted underline-offset-2"
+        title={`Rời trang lúc:\n${times}`}
+      >
+        {row.violationCount} lần
+      </span>
+      {row.autoSubmitted && (
+        <span className="bg-pen/10 text-pen rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap">
+          Tự nộp
+        </span>
+      )}
+    </span>
   );
 }

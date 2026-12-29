@@ -64,6 +64,11 @@ class RoomSubmissionItem(AppBaseModel):
     correct_count: int
     # null khi bài chưa nộp / chưa chấm.
     score: float | None
+    # Số lần rời trang làm bài và thời điểm từng lần.
+    violation_count: int = 0
+    violation_times: list[datetime] = []
+    # Bài bị nộp tự động vì rời trang quá số lần.
+    auto_submitted: bool = False
 
 
 class ScoreStats(AppBaseModel):

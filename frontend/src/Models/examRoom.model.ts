@@ -103,6 +103,11 @@ export interface RoomSubmission {
   correctCount: number;
   /** null khi bài chưa nộp / chưa chấm. */
   score: number | null;
+  /** Số lần rời trang làm bài và thời điểm từng lần. */
+  violationCount: number;
+  violationTimes: string[];
+  /** Bài bị nộp tự động vì rời trang quá số lần. */
+  autoSubmitted: boolean;
 }
 
 export interface ScoreStats {

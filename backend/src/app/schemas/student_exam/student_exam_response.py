@@ -11,6 +11,13 @@ from src.app.constant.statuses import ResultVisibility, RoomStatus, SubmissionSt
 from src.app.schemas.base import AppBaseModel
 
 
+class StudentAntiCheat(AppBaseModel):
+    """Luật rời trang của phòng mà học sinh cần biết trước khi làm bài."""
+
+    max_violations: int
+    auto_submit_on_exceed: bool
+
+
 class RoomLookupResponse(AppBaseModel):
     room_code: str
     name: str
@@ -31,6 +38,8 @@ class RoomLookupResponse(AppBaseModel):
     active_submission_id: uuid.UUID | None
     # Bài nộp gần nhất (để xem lại kết quả).
     last_submission_id: uuid.UUID | None = None
+    # null: phòng không ghi nhận rời trang.
+    anti_cheat: StudentAntiCheat | None = None
     server_time: datetime
 
 
@@ -110,9 +119,22 @@ class SubmissionResponse(AppBaseModel):
     result: SubmissionResult | None = None
     # Rỗng: chưa được xem đáp án.
     review: list[ReviewQuestion] = []
+    # null: phòng không ghi nhận rời trang.
+    anti_cheat: StudentAntiCheat | None = None
+    violation_count: int = 0
+    # Bài bị nộp tự động vì rời trang quá số lần.
+    auto_submitted: bool = False
 
 
 class SaveAnswersResponse(AppBaseModel):
     saved_at: datetime
     deadline: datetime
     answered_count: int
+
+
+class ViolationResponse(AppBaseModel):
+    violation_count: int
+    max_violations: int
+    # True: lần này vượt quá số lần cho phép và bài đã bị nộp.
+    auto_submitted: bool
+    status: SubmissionStatus
